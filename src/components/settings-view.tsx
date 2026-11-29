@@ -4,6 +4,7 @@ import { Download, KeyRound, LogOut, Save, ShieldCheck, UserRound } from "lucide
 import { useState } from "react";
 import { AccountInfo, formatDate } from "@/lib/ui";
 import { PageHeading, Spinner } from "@/components/ui";
+import { AiSettingsCard } from "@/components/ai-settings-card";
 
 export function SettingsView({
   account,
@@ -84,6 +85,8 @@ export function SettingsView({
 
       <div className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
         <div className="grid gap-5">
+          <AiSettingsCard notify={notify} />
+
           <section className="rounded-2xl border border-[#e6e9ed] bg-white p-5 md:p-6">
             <div className="flex items-center gap-2 text-sm font-bold">
               <UserRound size={17} className="text-[#20897b]" /> Profil

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { generateText } from "@/lib/ai/provider";
+import { getAiCredentials } from "@/lib/ai/credentials";
 import { assertAiQuota } from "@/lib/ai/quota";
 
 const STOP_WORDS = new Set([
@@ -116,32 +117,42 @@ export async function POST(request: Request) {
     };
   });
 
+  const credentials = await getAiCredentials(context.workspaceId);
   let answer = fallbackAnswer(cards);
   let usedAi = false;
 
-  try {
-    const ai = await generateText(
-      `Jawab singkat dalam Bahasa Indonesia (maksimal 3 kalimat). Gunakan hanya data kartu berikut dan jangan mengarang. Jika kartu kosong, katakan barang tidak ditemukan dan sarankan kata kunci lain. Data: ${JSON.stringify(cards)}. Pertanyaan pengguna: ${question}`,
-    );
-    if (ai.text.trim()) {
-      answer = ai.text.trim();
-      usedAi = true;
+  if (credentials) {
+    try {
+      const ai = await generateText(
+        `Jawab singkat dalam Bahasa Indonesia (maksimal 3 kalimat). Gunakan hanya data kartu berikut dan jangan mengarang. Jika kartu kosong, katakan barang tidak ditemukan dan sarankan kata kunci lain. Data: ${JSON.stringify(cards)}. Pertanyaan pengguna: ${question}`,
+        credentials,
+      );
+      if (ai.text.trim()) {
+        answer = ai.text.trim();
+        usedAi = true;
+      }
+      await db.aiUsageLog.create({
+        data: {
+          workspaceId: context.workspaceId,
+          feature: "TANYA_STOK",
+          status: usedAi ? "BERHASIL" : "FALLBACK",
+          inputTokens: ai.inputTokens,
+          outputTokens: ai.outputTokens,
+          errorCode: usedAi ? undefined : "AI_EMPTY_RESPONSE",
+        },
+      });
+    } catch {
+      await db.aiUsageLog.create({
+        data: { workspaceId: context.workspaceId, feature: "TANYA_STOK", status: "FALLBACK", errorCode: "AI_UNAVAILABLE" },
+      });
     }
-    await db.aiUsageLog.create({
-      data: {
-        workspaceId: context.workspaceId,
-        feature: "TANYA_STOK",
-        status: usedAi ? "BERHASIL" : "FALLBACK",
-        inputTokens: ai.inputTokens,
-        outputTokens: ai.outputTokens,
-        errorCode: usedAi ? undefined : "AI_EMPTY_RESPONSE",
-      },
-    });
-  } catch {
-    await db.aiUsageLog.create({
-      data: { workspaceId: context.workspaceId, feature: "TANYA_STOK", status: "FALLBACK", errorCode: "AI_UNAVAILABLE" },
-    });
   }
 
-  return NextResponse.json({ answer, cards, fallback: !usedAi, aiConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_MODEL) });
+  return NextResponse.json({
+    answer,
+    cards,
+    fallback: !usedAi,
+    aiConfigured: Boolean(credentials),
+    aiSource: credentials?.source ?? "none",
+  });
 }

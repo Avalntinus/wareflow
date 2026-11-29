@@ -99,9 +99,9 @@ export function HelpView({ onNavigate }: { onNavigate: (page: PageKey) => void }
               <Sparkles size={17} className="text-[#20897b]" /> Tanya Stok & Scan Nota
             </div>
             <p className="mt-2 text-[11px] leading-5 text-[#69757e]">
-              Tanya Stok selalu punya pencarian cadangan berbasis kata kunci. Jawaban AI penuh aktif jika kunci
-              Gemini sudah dipasang di server. Scan Nota juga membutuhkan kunci yang sama; kalau belum aktif,
-              gunakan input pembelian manual dari hasil pembacaan nota.
+              Tanya Stok selalu punya pencarian cadangan berbasis kata kunci. Untuk jawaban AI penuh, pasang API key
+              Gemini Anda di <b>Pengaturan → AI</b>; key disimpan terenkripsi dan biaya pemakaian masuk ke akun Google
+              Anda. Scan Nota memakai key yang sama. Kalau AI belum aktif, gunakan input pembelian manual.
             </p>
           </section>
         </div>

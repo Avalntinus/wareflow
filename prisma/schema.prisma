@@ -37,6 +37,7 @@ model Workspace {
   stockCounts StockCount[]
   importBatches ImportBatch[]
   aiUsageLogs AiUsageLog[]
+  aiConfig   AiConfig?
 }
 
 model OtpCode {
@@ -243,4 +244,17 @@ model RateLimit {
   updatedAt DateTime @updatedAt
 
   @@index([expiresAt])
+}
+
+model AiConfig {
+  workspaceId String   @id
+  provider    String   @default("GEMINI")
+  model       String
+  keyCipher   String
+  keyIv       String
+  keyTag      String
+  keyHint     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 }

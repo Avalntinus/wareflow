@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { assertAiQuota } from "@/lib/ai/quota";
+import { getAiCredentials } from "@/lib/ai/credentials";
 
 export const maxDuration = 30;
 
@@ -18,13 +19,12 @@ export async function POST(request: Request) {
     if (!allowedTypes.includes(file.type)) {
       return NextResponse.json({ error: "Format nota harus JPG, PNG, WEBP, atau PDF." }, { status: 400 });
     }
-    const apiKey = process.env.GEMINI_API_KEY;
-    const model = process.env.GEMINI_MODEL;
-    if (!apiKey || !model) return NextResponse.json({ error: "AI belum dikonfigurasi. Gunakan input pembelian manual.", fallback: true }, { status: 503 });
+    const credentials = await getAiCredentials(context.workspaceId);
+    if (!credentials) return NextResponse.json({ error: "AI belum dikonfigurasi. Pasang key di Pengaturan atau gunakan input manual.", fallback: true }, { status: 503 });
     const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(credentials.model)}:generateContent`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": credentials.apiKey },
       signal: AbortSignal.timeout(25000),
       body: JSON.stringify({
         contents: [{ parts: [{ text: "Baca nota ini dan keluarkan JSON valid dengan bentuk {supplier:string,date:string,invoiceNo:string,items:[{name:string,quantity:number,unit:string,unitCost:number,subtotal:number,confidence:number}],total:number}. Jangan menambahkan markdown." }, { inline_data: { mime_type: file.type || "image/jpeg", data: base64 } }] }],
