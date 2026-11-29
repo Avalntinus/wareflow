@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, Save, ShieldCheck, Sparkles, Trash2, Zap } from "lucide-react";
 import { Spinner } from "@/components/ui";
+import { apiKeyKind, isPlausibleApiKey, normalizeApiKey } from "@/lib/ai/key-format";
 
 type AiStatus = {
   configured: boolean;
@@ -38,19 +39,22 @@ export function AiSettingsCard({ notify }: { notify: (kind: "success" | "error",
     void load();
   }, [load]);
 
+  const normalizedKey = normalizeApiKey(apiKey);
+  const keyKind = apiKeyKind(normalizedKey);
+
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setError("");
     setTestResult(null);
-    if (apiKey.trim().length < 20) {
-      setError("API key terlihat terlalu pendek. Salin ulang dari Google AI Studio.");
+    if (!isPlausibleApiKey(normalizedKey)) {
+      setError("API key terlihat tidak lengkap. Salin ulang dari Google AI Studio (tanpa spasi).");
       return;
     }
     setSaving(true);
     const response = await fetch("/api/account/ai", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ apiKey: apiKey.trim(), model: model.trim() || MODELS[0] }),
+      body: JSON.stringify({ apiKey: normalizedKey, model: model.trim() || MODELS[0] }),
     });
     const body = await response.json().catch(() => null);
     setSaving(false);
@@ -142,20 +146,31 @@ export function AiSettingsCard({ notify }: { notify: (kind: "success" | "error",
               type="password"
               value={apiKey}
               onChange={(event) => setApiKey(event.target.value)}
-              placeholder={personal ? "Isi key baru untuk mengganti" : "AIza..."}
+              placeholder={personal ? "Isi key baru untuk mengganti" : "AIza... atau AQ.Ab..."}
               autoComplete="off"
               spellCheck={false}
               disabled={!status?.personalKeyEnabled}
               className="input pl-10"
             />
           </div>
-          <span className="mt-1 block text-[10px] text-[#8b959d]">
+          <span className="mt-1 block text-[10px] leading-4 text-[#8b959d]">
             Buat key di{" "}
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="font-semibold text-[#20897b] underline">
               aistudio.google.com/apikey
             </a>
             . Jangan bagikan key ini.
           </span>
+          {keyKind === "auth" && (
+            <span className="mt-1 block text-[10px] font-semibold text-[#2b806f]">
+              Terdeteksi auth key baru (AQ.Ab...). Format ini didukung.
+            </span>
+          )}
+          {keyKind === "standard" && (
+            <span className="mt-1 block text-[10px] font-semibold text-[#c48624]">
+              Key AIza (standard) bisa ditolak Gemini. Kalau Tes koneksi gagal, buat key baru berformat AQ. di AI
+              Studio.
+            </span>
+          )}
         </label>
 
         <label>

@@ -71,6 +71,9 @@ GEMINI_MODEL="gemini-3.8-flash"
 
 Model yang disarankan: `gemini-3.8-flash` (akurasi) atau `gemini-3.5-flash-lite` (lebih murah).
 
+Sejak 2026 AI Studio menerbitkan **auth key** berformat `AQ.Ab...` (mengandung titik).
+Key lama `AIza...` (standard) bisa ditolak Gemini; kalau Tes koneksi gagal, buat key baru di AI Studio.
+
 ## Keamanan
 
 - Sesi httpOnly + SameSite=Lax + Secure di production; semua sesi dicabut saat ganti sandi.
