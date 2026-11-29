@@ -79,7 +79,7 @@ export function HelpView({ onNavigate }: { onNavigate: (page: PageKey) => void }
             <ul className="mt-3 space-y-2 text-[11px] leading-5 text-[#69757e]">
               <li>• Gunakan kolom pencarian di header (pintasan <b>Ctrl/⌘ + K</b>) untuk mencari nama, SKU, kategori, atau lokasi.</li>
               <li>• Filter <b>Stok menipis</b> dan <b>Habis</b> ada di halaman Barang.</li>
-              <li>• Tanya Stok bisa menjawab pertanyaan seperti &quot;Kabel HDMI ada di mana?&quot; dan menampilkan kartu stok.</li>
+              <li>• Asisten bisa menjawab pertanyaan seperti &quot;Kabel HDMI ada di mana?&quot; dan menampilkan kartu stok.</li>
             </ul>
           </section>
 
@@ -96,10 +96,10 @@ export function HelpView({ onNavigate }: { onNavigate: (page: PageKey) => void }
 
           <section className="rounded-2xl border border-[#e6e9ed] bg-white p-5 md:p-6">
             <div className="flex items-center gap-2 text-sm font-bold">
-              <Sparkles size={17} className="text-[#20897b]" /> Tanya Stok & Scan Nota
+              <Sparkles size={17} className="text-[#20897b]" /> Asisten & Scan Nota
             </div>
             <p className="mt-2 text-[11px] leading-5 text-[#69757e]">
-              Tanya Stok selalu punya pencarian cadangan berbasis kata kunci. Untuk jawaban AI penuh, pasang API key
+              Asisten selalu punya pencarian cadangan berbasis kata kunci. Untuk jawaban AI penuh, pasang API key
               Gemini Anda di <b>Pengaturan → AI</b>; key disimpan terenkripsi dan biaya pemakaian masuk ke akun Google
               Anda. Scan Nota memakai key yang sama. Untuk paket gratis, pilih model Flash-Lite di Pengaturan → AI.
               Kalau AI belum aktif, gunakan input pembelian manual.

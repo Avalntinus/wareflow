@@ -27,7 +27,22 @@ type Message = {
 
 const suggestions = ["Kabel HDMI ada di mana?", "Tambah barang Lampu LED 5 pcs", "Kategorikan barang otomatis"];
 
-export function AiPanel({ onClose, onDataChanged }: { onClose: () => void; onDataChanged?: () => void | Promise<void> }) {
+type AiStatus = {
+  configured: boolean;
+  source: "workspace" | "server" | "none";
+  model: string;
+  personalKeyEnabled: boolean;
+};
+
+export function AiPanel({
+  onClose,
+  onDataChanged,
+  onOpenSettings,
+}: {
+  onClose: () => void;
+  onDataChanged?: () => void | Promise<void>;
+  onOpenSettings?: () => void;
+}) {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -37,8 +52,22 @@ export function AiPanel({ onClose, onDataChanged }: { onClose: () => void; onDat
     },
   ]);
   const [loading, setLoading] = useState(false);
+  const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const runningActions = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/account/ai")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setAiStatus(data as AiStatus);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -157,24 +186,46 @@ export function AiPanel({ onClose, onDataChanged }: { onClose: () => void; onDat
 
   return (
     <div className="wd-overlay fixed inset-0 z-50 flex justify-end backdrop-blur-[2px]">
-      <button type="button" aria-label="Tutup Tanya Stok" onClick={onClose} className="flex-1 cursor-default" />
-      <div role="dialog" aria-modal="true" aria-label="Tanya Stok" className="flex h-full w-full max-w-[440px] flex-col wd-sheet border-l border-[#e6e9ed] shadow-2xl">
+      <button type="button" aria-label="Tutup Asisten Wareflow" onClick={onClose} className="flex-1 cursor-default" />
+      <div role="dialog" aria-modal="true" aria-label="Asisten Wareflow" className="flex h-full w-full max-w-[440px] flex-col wd-sheet border-l border-[#e6e9ed] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#e8ebed] px-5 py-5">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e4f5f1] text-[#208a7b]">
               <Sparkles size={17} />
             </div>
             <div>
-              <h2 className="text-sm font-bold">Tanya Stok</h2>
-              <p className="text-[10px] text-[#89939c]">Asisten stok & aksi</p>
+              <h2 className="text-sm font-bold">Asisten Wareflow</h2>
+              <p className="text-[10px] text-[#89939c]">Cari, ubah, dan atur stok</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Tutup" className="rounded-lg p-1 text-[#8e989f] hover:bg-[#f4f6f7]">
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-2">
+            {aiStatus && (
+              <span
+                title={aiStatus.configured ? `Model: ${aiStatus.model}` : "Belum ada key Gemini"}
+                className={`rounded-md px-2 py-1 text-[9px] font-bold ${
+                  aiStatus.configured ? "bg-[#e8f6f3] text-[#2c8e7a]" : "bg-[#fff5e3] text-[#c48624]"
+                }`}
+              >
+                {aiStatus.source === "none" ? "Mode lokal" : aiStatus.source === "workspace" ? "Gemini · key Anda" : "Gemini"}
+              </span>
+            )}
+            <button type="button" onClick={onClose} aria-label="Tutup" className="rounded-lg p-1 text-[#8e989f] hover:bg-[#f4f6f7]">
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-5">
+          {aiStatus && !aiStatus.configured && (
+            <div className="rounded-xl bg-[#fff9ec] p-3 text-[10px] leading-4 text-[#8a6a2f]">
+              Belum terhubung ke Gemini. Perintah lokal tetap jalan; untuk jawaban AI penuh, pasang key Gemini.
+              {onOpenSettings && (
+                <button type="button" onClick={onOpenSettings} className="ml-1 font-bold underline">
+                  Hubungkan
+                </button>
+              )}
+            </div>
+          )}
           {messages.map((message) =>
             message.role === "assistant" ? (
               <div key={message.id} className="flex gap-2">
@@ -305,7 +356,7 @@ export function AiPanel({ onClose, onDataChanged }: { onClose: () => void; onDat
         <div className="border-t border-[#e8ebed] px-5 py-4">
           {messages.length <= 1 && (
             <div className="mb-3">
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#a0a8ae]">Coba tanyakan</p>
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-[#a0a8ae]">Coba perintah</p>
               <div className="flex flex-wrap gap-2">
                 {suggestions.map((item) => (
                   <button
@@ -330,10 +381,10 @@ export function AiPanel({ onClose, onDataChanged }: { onClose: () => void; onDat
               <input
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
-                placeholder="Tulis pertanyaan..."
+                placeholder="Tulis perintah atau pertanyaan..."
                 maxLength={300}
                 className="min-w-0 flex-1 px-2 text-xs outline-none"
-                aria-label="Pertanyaan Tanya Stok"
+                aria-label="Pertanyaan Asisten Wareflow"
               />
               <button
                 type="submit"

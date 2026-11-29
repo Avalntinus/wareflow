@@ -53,7 +53,7 @@ Jika `BREVO_API_KEY` dan `RESEND_API_KEY` sama-sama diisi, Brevo yang dipakai. T
 Setiap pengguna bisa memasang API key Gemini sendiri lewat **Pengaturan → AI**:
 
 - Key disimpan per workspace, terenkripsi AES-256-GCM, dan hanya ditampilkan sebagai `••••••1234`.
-- Urutan pemakaian: key pengguna → key server → pencarian kata kunci (Tanya Stok).
+- Urutan pemakaian: key pengguna → key server → pencarian kata kunci (Asisten).
 - Scan Nota membutuhkan key yang sama; tanpa key, gunakan input pembelian manual.
 
 Di server, isi `AI_KEY_SECRET` (32 byte, base64) agar fitur key pribadi aktif:
@@ -92,6 +92,6 @@ Key lama `AIza...` (standard) bisa ditolak Gemini; kalau Tes koneksi gagal, buat
 - Import Excel/CSV dengan laporan error dan ekspor CSV.
 - Asisten stok: cari, tambah barang, keluar/masuk stok, edit, dan kategorikan otomatis — dengan konfirmasi.
 - Kategori barang baru ditebak dari nama (aturan lokal) dan dibantu AI untuk nama yang tidak dikenali.
-- Tanya Stok (AI + fallback kata kunci) dan Scan Nota (Gemini).
+- Asisten (AI + fallback kata kunci) dan Scan Nota (Gemini).
 - Pengaturan akun & AI pribadi, Bantuan, tema terang/gelap.
 - Tampilan kaca hangat yang responsif untuk desktop dan ponsel.

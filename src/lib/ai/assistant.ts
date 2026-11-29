@@ -170,7 +170,7 @@ function parseRecategorize(text: string): ParsedCommand {
   return { kind: "action", intent: "recategorize", args: { scope } };
 }
 
-/** Null berarti bukan perintah aksi; biarkan alur Tanya Stok biasa. */
+/** Null berarti bukan perintah aksi; biarkan alur Asisten biasa. */
 export function parseLocalCommand(message: string): ParsedCommand | null {
   const text = tidy(message.replace(/^(?:tolong|mohon|bisa)\s+/i, ""));
   if (!text) return null;

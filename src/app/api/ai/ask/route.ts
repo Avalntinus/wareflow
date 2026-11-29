@@ -104,7 +104,7 @@ export async function POST(request: Request) {
   try {
     await assertAiQuota("TANYA_STOK", context.workspaceId);
   } catch {
-    return NextResponse.json({ error: "Kuota Tanya Stok hari ini sudah habis. Gunakan pencarian biasa.", fallback: true }, { status: 429 });
+    return NextResponse.json({ error: "Kuota Asisten AI hari ini sudah habis. Gunakan pencarian biasa.", fallback: true }, { status: 429 });
   }
 
   const products = await db.product.findMany({

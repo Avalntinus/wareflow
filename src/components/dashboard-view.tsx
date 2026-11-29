@@ -47,7 +47,7 @@ export function DashboardView({
         </div>
         <div className="wd-view-actions">
           <button type="button" className="wd-secondary" onClick={onAi}>
-            <Sparkles /> Tanya Stok
+            <Sparkles /> Asisten
           </button>
           <button type="button" className="wd-primary" onClick={onAdd}>
             <Plus /> Tambah barang

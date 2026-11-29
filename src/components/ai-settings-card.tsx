@@ -119,7 +119,7 @@ export function AiSettingsCard({ notify }: { notify: (kind: "success" | "error",
       </div>
 
       <p className="mt-2 text-[11px] leading-5 text-[#69757e]">
-        Tanya Stok dan Scan Nota memakai Gemini. Pasang API key Anda sendiri supaya biaya pemakaian masuk ke akun
+        Asisten dan Scan Nota memakai Gemini. Pasang API key Anda sendiri supaya biaya pemakaian masuk ke akun
         Google Anda. Key disimpan terenkripsi di server dan tidak pernah ditampilkan lagi.
       </p>
 

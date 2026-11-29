@@ -446,8 +446,8 @@ export default function Home() {
               type="button"
               className="wd-ask-ai"
               onClick={() => setShowAi(true)}
-              aria-label="Buka Tanya Stok"
-              title="Tanya Stok"
+              aria-label="Buka Asisten Wareflow"
+              title="Asisten Wareflow"
             >
               <span className="wd-orb" aria-hidden="true" />
             </button>
@@ -658,7 +658,7 @@ export default function Home() {
                 }}
                 className="flex items-center justify-center gap-2 rounded-xl border border-[#e1e6e8] bg-[#f8fafb] py-3 text-[11px] font-semibold"
               >
-                <Sparkles size={15} /> Tanya Stok
+                <Sparkles size={15} /> Asisten
               </button>
               <button
                 type="button"
@@ -716,7 +716,16 @@ export default function Home() {
           }}
         />
       )}
-      {showAi && <AiPanel onClose={() => setShowAi(false)} onDataChanged={loadData} />}
+      {showAi && (
+        <AiPanel
+          onClose={() => setShowAi(false)}
+          onDataChanged={loadData}
+          onOpenSettings={() => {
+            setShowAi(false);
+            setActive("pengaturan");
+          }}
+        />
+      )}
       {notice && <Toast kind={notice.kind} message={notice.message} onClose={() => setNotice(null)} />}
     </div>
   );
