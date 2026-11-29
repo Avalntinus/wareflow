@@ -1,4 +1,4 @@
-export type AssistantIntent = "add_product" | "stock_out" | "stock_in" | "edit_product";
+export type AssistantIntent = "add_product" | "stock_out" | "stock_in" | "edit_product" | "recategorize";
 
 export type ParsedCommand =
   | { kind: "action"; intent: AssistantIntent; args: Record<string, unknown> }
@@ -165,11 +165,17 @@ function parseEditProduct(text: string): ParsedCommand {
   return { kind: "action", intent: "edit_product", args: { product, fields } };
 }
 
+function parseRecategorize(text: string): ParsedCommand {
+  const scope = /\b(semua|seluruh|semuanya)\b/i.test(text) ? "semua" : "umum";
+  return { kind: "action", intent: "recategorize", args: { scope } };
+}
+
 /** Null berarti bukan perintah aksi; biarkan alur Tanya Stok biasa. */
 export function parseLocalCommand(message: string): ParsedCommand | null {
   const text = tidy(message.replace(/^(?:tolong|mohon|bisa)\s+/i, ""));
   if (!text) return null;
   if (/^(?:catat|tambah(?:kan)?)\s+pembelian\b/i.test(text)) return null;
+  if (/^(?:kategorikan|kelompokkan|rapikan|golongkan)\b/i.test(text)) return parseRecategorize(text);
 
   if (/^(?:tambah(?:kan)?|masukkan)\s+stok\b/i.test(text)) return parseStockIn(text);
   if (/^(?:tambah(?:kan)?|masukkan|catat)\b/i.test(text)) return parseAddProduct(text);
@@ -179,5 +185,5 @@ export function parseLocalCommand(message: string): ParsedCommand | null {
 }
 
 export function looksLikeAction(message: string) {
-  return /\b(tambah|tambahkan|masukkan|keluarkan|keluar|kurangi|edit|ubah|ganti|update|pindah|hapus)\b/i.test(message);
+  return /\b(tambah|tambahkan|masukkan|keluarkan|keluar|kurangi|edit|ubah|ganti|update|pindah|hapus|kategorikan|kelompokkan|rapikan|golongkan)\b/i.test(message);
 }

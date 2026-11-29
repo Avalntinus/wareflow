@@ -3,6 +3,7 @@ import Papa from "papaparse";
 import readXlsxFile from "read-excel-file/node";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { guessCategory } from "@/lib/ai/categories";
 
 function parseNumber(value: unknown) {
   return Number(String(value ?? "0").replace(/\./g, "").replace(",", "."));
@@ -62,6 +63,9 @@ export async function POST(request: Request) {
   }
   if (rows.length > 2000) return NextResponse.json({ error: "Maksimal 2.000 baris." }, { status: 400 });
   const errors: { row: number; reason: string }[] = [];
+  const knownCategories = (await db.category.findMany({ where: { workspaceId: context.workspaceId }, select: { name: true } })).map(
+    (category) => category.name,
+  );
   let successRows = 0;
   for (const [index, row] of rows.entries()) {
     const name = String(row.nama ?? row.name ?? "").trim();
@@ -70,7 +74,9 @@ export async function POST(request: Request) {
       continue;
     }
     const normalizedName = name.toLowerCase().replace(/\s+/g, " ").trim();
-    const categoryName = String(row.kategori ?? row.category ?? "Umum").trim() || "Umum";
+    const providedCategory = String(row.kategori ?? row.category ?? "").trim();
+    const categoryName = providedCategory || guessCategory(name, knownCategories).category;
+    if (!knownCategories.includes(categoryName)) knownCategories.push(categoryName);
     const locationCode = String(row.lokasi_kode ?? "BELUM-DITEMPATKAN").trim() || "BELUM-DITEMPATKAN";
     const location = await db.location.findFirst({ where: { workspaceId: context.workspaceId, code: locationCode } });
     if (!location) {

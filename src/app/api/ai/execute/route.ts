@@ -6,7 +6,7 @@ import { consumeRateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { AssistantActionError, executeAssistantAction } from "@/lib/ai/assistant-service";
 
 const actionSchema = z.object({
-  intent: z.enum(["add_product", "stock_out", "stock_in", "edit_product"]),
+  intent: z.enum(["add_product", "stock_out", "stock_in", "edit_product", "recategorize"]),
   args: z.record(z.string(), z.unknown()),
 });
 

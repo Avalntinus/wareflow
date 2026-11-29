@@ -21,11 +21,13 @@ export function AddProductModal({
   locations,
   onClose,
   onSubmit,
+  onAdjustStock,
 }: {
   product?: Product;
   locations: Location[];
   onClose: () => void;
   onSubmit: (values: ProductFormValues) => Promise<{ ok: true } | { ok: false; error: string }>;
+  onAdjustStock?: () => void;
 }) {
   const editing = Boolean(product);
   const [error, setError] = useState("");
@@ -100,10 +102,26 @@ export function AddProductModal({
         </label>
 
         {editing ? (
-          <label>
-            <span className="label">Stok saat ini</span>
-            <input value={`${formatNumber(product?.stock ?? 0)} ${product?.unit ?? ""}`} readOnly className="input bg-[#f7f9fa] text-[#7d8991]" />
-          </label>
+          <>
+            <label>
+              <span className="label">Stok saat ini</span>
+              <input value={`${formatNumber(product?.stock ?? 0)} ${product?.unit ?? ""}`} readOnly className="input bg-[#f7f9fa] text-[#7d8991]" />
+            </label>
+            {onAdjustStock && (
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-[#f8fafb] px-3 py-2 sm:col-span-2">
+                <p className="text-[11px] leading-5 text-[#7a858d]">
+                  Perlu menambah atau mengoreksi stok? Perubahan dicatat sebagai pembelian/koreksi.
+                </p>
+                <button
+                  type="button"
+                  onClick={onAdjustStock}
+                  className="shrink-0 rounded-lg border border-[#e1e6e8] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#1f8f80]"
+                >
+                  Atur stok
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           <>
             <label>
@@ -306,6 +324,238 @@ export function StockActionModal({
           </div>
         </form>
       )}
+    </Modal>
+  );
+}
+
+export function AdjustStockModal({
+  product,
+  locations,
+  initialMode = "in",
+  onClose,
+  onSaved,
+}: {
+  product: Product;
+  locations: Location[];
+  initialMode?: "in" | "adjust";
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const stockLocations = product.locations.filter((location) => location.quantity > 0);
+  const defaultCode =
+    stockLocations.length === 1
+      ? stockLocations[0].code
+      : stockLocations.find((location) => location.code === "GUDANG")?.code ??
+        stockLocations[0]?.code ??
+        locations.find((location) => location.code === "GUDANG")?.code ??
+        locations[0]?.code ??
+        "";
+  const initialCurrent = product.locations.find((location) => location.code === defaultCode)?.quantity ?? 0;
+
+  const [mode, setMode] = useState<"in" | "adjust">(initialMode);
+  const [locationCode, setLocationCode] = useState(defaultCode);
+  const [quantity, setQuantity] = useState(1);
+  const [unitCost, setUnitCost] = useState(Math.max(0, product.avgCost));
+  const [newQty, setNewQty] = useState(initialCurrent);
+  const [reason, setReason] = useState(initialMode === "in" ? "Penambahan stok" : "Penyesuaian stok");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const currentAt = product.locations.find((location) => location.code === locationCode)?.quantity ?? 0;
+  const difference = newQty - currentAt;
+
+  function changeLocation(code: string) {
+    setLocationCode(code);
+    setNewQty(product.locations.find((location) => location.code === code)?.quantity ?? 0);
+  }
+
+  function switchMode(next: "in" | "adjust") {
+    setMode(next);
+    setError("");
+    setReason(next === "in" ? "Penambahan stok" : "Penyesuaian stok");
+    if (next === "adjust") setNewQty(currentAt);
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+    if (!locationCode) {
+      setError("Pilih lokasi terlebih dahulu.");
+      return;
+    }
+
+    setSaving(true);
+    let response: Response;
+    if (mode === "in") {
+      if (quantity < 1) {
+        setError("Jumlah harus minimal 1.");
+        setSaving(false);
+        return;
+      }
+      response = await fetch("/api/purchases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          purchaseDate: new Date().toISOString().slice(0, 10),
+          notes: reason.trim() || "Penambahan stok",
+          items: [{ productId: product.id, locationCode, quantity, unitCost: Math.max(0, unitCost) }],
+        }),
+      });
+    } else {
+      if (newQty < 0) {
+        setError("Jumlah fisik tidak boleh negatif.");
+        setSaving(false);
+        return;
+      }
+      if (newQty === currentAt) {
+        setError("Jumlah fisik sama dengan stok sistem, tidak ada yang diubah.");
+        setSaving(false);
+        return;
+      }
+      response = await fetch("/api/stock-count", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          locationCode,
+          items: [{ productId: product.id, countedQty: newQty }],
+          notes: reason.trim() || "Penyesuaian stok",
+        }),
+      });
+    }
+
+    const body = await response.json().catch(() => null);
+    setSaving(false);
+    if (!response.ok) {
+      setError(body?.error ?? "Stok gagal diperbarui.");
+      return;
+    }
+    await onSaved();
+    onClose();
+  }
+
+  return (
+    <Modal
+      title="Atur stok"
+      description={`${product.name} · total ${formatNumber(product.stock)} ${product.unit}`}
+      onClose={onClose}
+      width="max-w-lg"
+    >
+      <div className="mt-5 flex gap-1 rounded-xl bg-[#f8fafb] p-1">
+        <button
+          type="button"
+          onClick={() => switchMode("in")}
+          className={`flex-1 rounded-lg px-3 py-2 text-[11px] font-semibold ${
+            mode === "in" ? "bg-white text-[#1f8f80] shadow-sm" : "text-[#7e8993]"
+          }`}
+        >
+          Tambah stok
+        </button>
+        <button
+          type="button"
+          onClick={() => switchMode("adjust")}
+          className={`flex-1 rounded-lg px-3 py-2 text-[11px] font-semibold ${
+            mode === "adjust" ? "bg-white text-[#1f8f80] shadow-sm" : "text-[#7e8993]"
+          }`}
+        >
+          Sesuaikan jumlah
+        </button>
+      </div>
+
+      <form onSubmit={submit} className="mt-4 grid gap-4">
+        <label>
+          <span className="label">Lokasi</span>
+          <select value={locationCode} onChange={(event) => changeLocation(event.target.value)} className="input" required>
+            {locations.map((location) => (
+              <option key={location.code} value={location.code}>
+                {location.name} ({location.code})
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {mode === "in" ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label>
+              <span className="label">Jumlah masuk</span>
+              <input
+                type="number"
+                min={1}
+                value={quantity}
+                onChange={(event) => setQuantity(Number(event.target.value))}
+                className="input"
+                required
+              />
+            </label>
+            <label>
+              <span className="label">Harga modal per {product.unit}</span>
+              <input
+                type="number"
+                min={0}
+                value={unitCost}
+                onChange={(event) => setUnitCost(Number(event.target.value))}
+                className="input"
+                required
+              />
+            </label>
+          </div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label>
+              <span className="label">Stok sistem</span>
+              <input value={`${formatNumber(currentAt)} ${product.unit}`} readOnly className="input bg-[#f7f9fa] text-[#7d8991]" />
+            </label>
+            <label>
+              <span className="label">Jumlah fisik</span>
+              <input
+                type="number"
+                min={0}
+                value={newQty}
+                onChange={(event) => setNewQty(Number(event.target.value))}
+                className="input"
+                required
+              />
+            </label>
+            <p className="sm:col-span-2 text-[11px] text-[#7e8993]">
+              Selisih:{" "}
+              <b className={difference > 0 ? "text-[#2f9b72]" : difference < 0 ? "text-[#d97163]" : "text-[#7e8993]"}>
+                {difference > 0 ? "+" : ""}
+                {formatNumber(difference)} {product.unit}
+              </b>
+            </p>
+          </div>
+        )}
+
+        <label>
+          <span className="label">Catatan</span>
+          <input
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            placeholder={mode === "in" ? "Contoh: pembelian supplier" : "Contoh: hasil hitung fisik"}
+            className="input"
+          />
+        </label>
+
+        <p className="rounded-lg bg-[#f6f8f9] p-3 text-[11px] leading-5 text-[#7a858d]">
+          {mode === "in"
+            ? "Penambahan stok dicatat sebagai pembelian, sehingga harga modal rata-rata ikut diperbarui."
+            : "Penyesuaian dicatat sebagai Stock Count/koreksi, sehingga selisih stok punya jejak."}
+        </p>
+
+        {error && <p className="rounded-lg bg-[#fff0ee] p-3 text-xs text-[#c96c5e]">{error}</p>}
+
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-xl border border-[#e1e6e8] px-4 py-2.5 text-xs font-semibold">
+            Batal
+          </button>
+          <button
+            type="submit"
+            disabled={saving || (mode === "adjust" && difference === 0)}
+            className="rounded-xl bg-[#1f8f80] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
+          >
+            {saving ? <Spinner label="Menyimpan..." /> : mode === "in" ? "Tambah stok" : "Simpan penyesuaian"}
+          </button>
+        </div>
+      </form>
     </Modal>
   );
 }

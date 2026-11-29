@@ -31,7 +31,7 @@ const steps = [
   },
   {
     title: "3. Catat pembelian",
-    description: "Pembelian menambah stok di lokasi tujuan sekaligus menyimpan harga modal rata-rata.",
+    description: "Pembelian menambah stok di lokasi tujuan sekaligus menyimpan harga modal rata-rata. Untuk koreksi cepat, pakai tombol + (Atur stok) di daftar barang.",
     icon: FileSpreadsheet,
     page: "pembelian" as PageKey,
   },
@@ -106,8 +106,9 @@ export function HelpView({ onNavigate }: { onNavigate: (page: PageKey) => void }
             </p>
             <p className="mt-2 text-[11px] leading-5 text-[#69757e]">
               Asisten juga bisa menjalankan aksi: <b>tambah barang</b>, <b>keluarkan 2 Kabel dari RAK-1</b>,
-              <b> tambah stok</b>, atau <b>ubah harga modal</b>. Perintah umum diproses lokal tanpa AI; kalimat yang lebih
-              rumit memakai AI. Semua perubahan data selalu meminta konfirmasi.
+              <b> tambah stok</b>, <b>ubah harga modal</b>, atau <b>kategorikan barang otomatis</b>. Kategori barang baru
+              ditebak dari namanya (dan dibantu AI bila tersedia). Perintah umum diproses lokal tanpa AI; kalimat yang
+              lebih rumit memakai AI. Semua perubahan data selalu meminta konfirmasi.
             </p>
           </section>
         </div>

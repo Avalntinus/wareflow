@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownLeft, Boxes, Pencil, Trash2, Warehouse } from "lucide-react";
+import { ArrowDownLeft, Boxes, PackagePlus, Pencil, Trash2, Warehouse } from "lucide-react";
 import { Product, formatRupiah } from "@/lib/ui";
 
 type ProductTableProps = {
@@ -8,6 +8,7 @@ type ProductTableProps = {
   onEdit?: (product: Product) => void;
   onDelete?: (product: Product) => void;
   onStock?: (product: Product, type: "KELUAR" | "PINDAH") => void;
+  onAddStock?: (product: Product) => void;
 };
 
 function statusClasses(status: Product["status"]) {
@@ -27,10 +28,21 @@ function locationLabel(product: Product) {
   return filled.length ? filled.map((location) => location.name).join(", ") : "Belum ditempatkan";
 }
 
-function RowActions({ product, onEdit, onDelete, onStock }: Omit<ProductTableProps, "products"> & { product: Product }) {
-  if (!onEdit && !onDelete && !onStock) return null;
+function RowActions({ product, onEdit, onDelete, onStock, onAddStock }: Omit<ProductTableProps, "products"> & { product: Product }) {
+  if (!onEdit && !onDelete && !onStock && !onAddStock) return null;
   return (
     <>
+      {onAddStock && (
+        <button
+          type="button"
+          title="Tambah stok"
+          aria-label={`Tambah stok ${product.name}`}
+          onClick={() => onAddStock(product)}
+          className="rounded-lg p-2 text-[#2b806f] hover:bg-[#eef7f5]"
+        >
+          <PackagePlus size={15} />
+        </button>
+      )}
       {onStock && (
         <>
           <button
@@ -79,7 +91,7 @@ function RowActions({ product, onEdit, onDelete, onStock }: Omit<ProductTablePro
   );
 }
 
-export function ProductTable({ products, onEdit, onDelete, onStock }: ProductTableProps) {
+export function ProductTable({ products, onEdit, onDelete, onStock, onAddStock }: ProductTableProps) {
   return (
     <>
       <div className="hidden overflow-x-auto md:block">
@@ -91,7 +103,7 @@ export function ProductTable({ products, onEdit, onDelete, onStock }: ProductTab
               <th className="pb-3 font-semibold">Stok</th>
               <th className="pb-3 font-semibold">Lokasi</th>
               <th className="pb-3 text-right font-semibold">Harga modal</th>
-              {(onEdit || onDelete || onStock) && <th className="pb-3 text-right font-semibold">Aksi</th>}
+              {(onEdit || onDelete || onStock || onAddStock) && <th className="pb-3 text-right font-semibold">Aksi</th>}
             </tr>
           </thead>
           <tbody>
@@ -129,10 +141,10 @@ export function ProductTable({ products, onEdit, onDelete, onStock }: ProductTab
                   <td className="py-4 pr-4 text-right text-xs font-semibold">
                     {product.avgCost > 0 ? formatRupiah(product.avgCost) : <span className="text-[#b3bac0]">—</span>}
                   </td>
-                  {(onEdit || onDelete || onStock) && (
+                  {(onEdit || onDelete || onStock || onAddStock) && (
                     <td className="py-4">
                       <div className="flex justify-end gap-1">
-                        <RowActions product={product} onEdit={onEdit} onDelete={onDelete} onStock={onStock} />
+                        <RowActions product={product} onEdit={onEdit} onDelete={onDelete} onStock={onStock} onAddStock={onAddStock} />
                       </div>
                     </td>
                   )}
@@ -180,9 +192,9 @@ export function ProductTable({ products, onEdit, onDelete, onStock }: ProductTab
                   <dd className="mt-0.5 text-[11px] text-[#69757e]">{label}</dd>
                 </div>
               </dl>
-              {(onEdit || onDelete || onStock) && (
+              {(onEdit || onDelete || onStock || onAddStock) && (
                 <div className="mt-2 flex justify-end gap-1 border-t border-[#f1f2f3] pt-2">
-                  <RowActions product={product} onEdit={onEdit} onDelete={onDelete} onStock={onStock} />
+                  <RowActions product={product} onEdit={onEdit} onDelete={onDelete} onStock={onStock} onAddStock={onAddStock} />
                 </div>
               )}
             </article>

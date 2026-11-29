@@ -89,7 +89,7 @@ export async function POST(request: Request) {
   // Perintah lokal (tanpa AI) untuk aksi umum: tambah barang, keluar/masuk stok, edit.
   const local = parseLocalCommand(question);
   if (local) {
-    const resolved = await resolveAssistantPlan(context.workspaceId, local, "local");
+    const resolved = await resolveAssistantPlan(context.workspaceId, local, "local", credentials);
     return NextResponse.json({
       reply: resolved.reply,
       action: resolved.kind === "action" ? resolved.action : null,
@@ -125,6 +125,7 @@ export async function POST(request: Request) {
         context.workspaceId,
         { kind: "action", intent: plan.intent, args: plan.args },
         "ai",
+        credentials,
       );
       return NextResponse.json({
         reply: resolved.reply,

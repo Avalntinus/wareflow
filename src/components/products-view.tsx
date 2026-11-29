@@ -15,6 +15,7 @@ export function ProductsView({
   onEdit,
   onDelete,
   onStock,
+  onAddStock,
 }: {
   products: Product[];
   query: string;
@@ -22,6 +23,7 @@ export function ProductsView({
   onEdit: (product: Product) => void;
   onDelete: (product: Product) => void;
   onStock: (product: Product, type: "KELUAR" | "PINDAH") => void;
+  onAddStock: (product: Product) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("semua");
   const counts = {
@@ -108,7 +110,7 @@ export function ProductsView({
             />
           )
         ) : (
-          <ProductTable products={visibleProducts} onEdit={onEdit} onDelete={onDelete} onStock={onStock} />
+          <ProductTable products={visibleProducts} onEdit={onEdit} onDelete={onDelete} onStock={onStock} onAddStock={onAddStock} />
         )}
       </section>
     </>

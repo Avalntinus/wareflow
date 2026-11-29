@@ -43,7 +43,7 @@ import { ScanReceiptView } from "@/components/scan-receipt-view";
 import { SettingsView } from "@/components/settings-view";
 import { HelpView } from "@/components/help-view";
 import { AiPanel } from "@/components/ai-panel";
-import { AddProductModal, ProductFormValues, StockActionModal } from "@/components/inventory-modals";
+import { AddProductModal, AdjustStockModal, ProductFormValues, StockActionModal } from "@/components/inventory-modals";
 
 type PageKey =
   | "ringkasan"
@@ -106,6 +106,7 @@ export default function Home() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [showAi, setShowAi] = useState(false);
   const [stockAction, setStockAction] = useState<{ product: Product; type: "KELUAR" | "PINDAH" } | null>(null);
+  const [stockAdjust, setStockAdjust] = useState<{ product: Product; mode: "in" | "adjust" } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [todayLabel, setTodayLabel] = useState("");
   const [todayShort, setTodayShort] = useState("");
@@ -326,6 +327,7 @@ export default function Home() {
           onEdit={setEditingProduct}
           onDelete={deleteProduct}
           onStock={(product, type) => setStockAction({ product, type })}
+          onAddStock={(product) => setStockAdjust({ product, mode: "in" })}
         />
       );
     }
@@ -683,6 +685,11 @@ export default function Home() {
           locations={locations}
           onClose={() => setEditingProduct(null)}
           onSubmit={(values) => saveProduct(values, editingProduct.id)}
+          onAdjustStock={() => {
+            const product = editingProduct;
+            setEditingProduct(null);
+            setStockAdjust({ product, mode: "adjust" });
+          }}
         />
       )}
       {stockAction && (
@@ -694,6 +701,18 @@ export default function Home() {
           onSaved={async () => {
             await loadData();
             notify("success", "Perubahan stok berhasil disimpan.");
+          }}
+        />
+      )}
+      {stockAdjust && (
+        <AdjustStockModal
+          product={stockAdjust.product}
+          locations={locations}
+          initialMode={stockAdjust.mode}
+          onClose={() => setStockAdjust(null)}
+          onSaved={async () => {
+            await loadData();
+            notify("success", "Stok berhasil diperbarui.");
           }}
         />
       )}

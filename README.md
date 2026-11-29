@@ -88,8 +88,10 @@ Key lama `AIza...` (standard) bisa ditolak Gemini; kalau Tes koneksi gagal, buat
 
 - Dashboard ringkasan stok, nilai persediaan, dan barang yang perlu perhatian.
 - Master barang, pembelian multi-item, lokasi/rak, stok keluar/pindah, dan stock count.
+- Atur stok per lokasi: tambah stok (tercatat sebagai pembelian) atau sesuaikan jumlah fisik (koreksi).
 - Import Excel/CSV dengan laporan error dan ekspor CSV.
-- Asisten stok: cari, tambah barang, keluar/masuk stok, dan edit — dengan konfirmasi.
+- Asisten stok: cari, tambah barang, keluar/masuk stok, edit, dan kategorikan otomatis — dengan konfirmasi.
+- Kategori barang baru ditebak dari nama (aturan lokal) dan dibantu AI untuk nama yang tidak dikenali.
 - Tanya Stok (AI + fallback kata kunci) dan Scan Nota (Gemini).
 - Pengaturan akun & AI pribadi, Bantuan, tema terang/gelap.
 - Tampilan kaca hangat yang responsif untuk desktop dan ponsel.

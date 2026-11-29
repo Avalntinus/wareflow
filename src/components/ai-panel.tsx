@@ -25,7 +25,7 @@ type Message = {
   actionError?: boolean;
 };
 
-const suggestions = ["Kabel HDMI ada di mana?", "Stok lampu", "Tambah barang Lampu LED 5 pcs"];
+const suggestions = ["Kabel HDMI ada di mana?", "Tambah barang Lampu LED 5 pcs", "Kategorikan barang otomatis"];
 
 export function AiPanel({ onClose, onDataChanged }: { onClose: () => void; onDataChanged?: () => void | Promise<void> }) {
   const [question, setQuestion] = useState("");
@@ -33,7 +33,7 @@ export function AiPanel({ onClose, onDataChanged }: { onClose: () => void; onDat
     {
       id: "greeting",
       role: "assistant",
-      text: "Halo 👋 Saya bisa mencari barang, menambah barang, mengeluarkan atau menambah stok, dan mengubah harga. Untuk perubahan data, saya akan minta konfirmasi dulu.",
+      text: "Halo 👋 Saya bisa mencari barang, menambah barang, mengeluarkan atau menambah stok, mengubah harga, dan mengelompokkan kategori otomatis. Untuk perubahan data, saya akan minta konfirmasi dulu.",
     },
   ]);
   const [loading, setLoading] = useState(false);

@@ -1,5 +1,8 @@
 import { db } from "@/lib/db";
 import type { AssistantIntent, ParsedCommand } from "@/lib/ai/assistant";
+import type { AiCredentials } from "@/lib/ai/credentials";
+import { guessCategory, sanitizeCategory } from "@/lib/ai/categories";
+import { suggestCategoriesWithAi, suggestCategoryWithAi } from "@/lib/ai/assistant-ai";
 
 export type AssistantAction = {
   intent: AssistantIntent;
@@ -20,6 +23,7 @@ type ProductRow = {
   minStock: number;
   cost: number;
   normalizedName: string;
+  category: { name: string } | null;
   purchaseItems: { quantity: number; unitCost: number }[];
   stockLevels: { quantity: number; location: { code: string; name: string } }[];
 };
@@ -48,6 +52,7 @@ async function loadProducts(workspaceId: string): Promise<ProductRow[]> {
     include: {
       stockLevels: { include: { location: true } },
       purchaseItems: { select: { quantity: true, unitCost: true } },
+      category: true,
     },
     orderBy: { name: "asc" },
     take: 300,
@@ -120,11 +125,17 @@ export async function resolveAssistantPlan(
   workspaceId: string,
   parsed: ParsedCommand,
   source: "local" | "ai",
+  credentials: AiCredentials | null = null,
 ): Promise<ResolvedAssistant> {
   if (parsed.kind === "clarify") return clarify(parsed.reply, source);
 
-  const [products, locations] = await Promise.all([loadProducts(workspaceId), loadLocations(workspaceId)]);
+  const [products, locations, categoryRows] = await Promise.all([
+    loadProducts(workspaceId),
+    loadLocations(workspaceId),
+    db.category.findMany({ where: { workspaceId }, select: { name: true } }),
+  ]);
   const fallbackLocation = defaults(locations);
+  const categoryNames = categoryRows.map((category) => category.name);
   const args = parsed.args;
 
   if (parsed.intent === "add_product") {
@@ -145,7 +156,18 @@ export async function resolveAssistantPlan(
     }
 
     const stock = Math.max(0, Number(args.stock ?? 0));
-    const category = String(args.category ?? "Umum").trim() || "Umum";
+    const providedCategory = typeof args.category === "string" ? args.category.trim() : "";
+    let category = providedCategory ? sanitizeCategory(providedCategory) : "";
+    let categoryAuto = false;
+    if (!category) {
+      const guessed = guessCategory(name, categoryNames);
+      category = guessed.category;
+      categoryAuto = true;
+      if (!guessed.confident && credentials) {
+        const aiCategory = await suggestCategoryWithAi(name, categoryNames, credentials);
+        if (aiCategory) category = aiCategory;
+      }
+    }
     const unit = String(args.unit ?? "pcs").trim() || "pcs";
     const minStock = Math.max(0, Number(args.minStock ?? 0));
     const cost = Math.max(0, Number(args.cost ?? 0));
@@ -160,13 +182,66 @@ export async function resolveAssistantPlan(
         summary: `Tambah barang ${name}`,
         args: { name, category, unit, stock, minStock, cost, sku, locationCode: location.code, locationName: location.name },
         details: [
-          `Kategori: ${category}`,
+          `Kategori: ${category}${categoryAuto ? " (otomatis)" : ""}`,
           `Satuan: ${unit}`,
           `Stok awal: ${stock} ${unit} di ${location.name}`,
           `Harga modal: ${rupiah(cost)}`,
           `Stok minimum: ${minStock}`,
           ...(sku ? [`SKU: ${sku}`] : []),
         ],
+      },
+    };
+  }
+
+
+  if (parsed.intent === "recategorize") {
+    const scope = args.scope === "semua" ? "semua" : "umum";
+    const candidates = products.filter(
+      (product) => scope === "semua" || (product.category?.name ?? "Umum").toLowerCase() === "umum",
+    );
+    const localTargets = new Map<string, string>();
+    const unmatched: string[] = [];
+    for (const product of candidates) {
+      const guessed = guessCategory(product.name, categoryNames);
+      if (guessed.confident) localTargets.set(product.id, guessed.category);
+      else unmatched.push(product.name);
+    }
+
+    let aiTargets: Record<string, string> = {};
+    if (credentials && unmatched.length) {
+      aiTargets = await suggestCategoriesWithAi(unmatched.slice(0, 25), categoryNames, credentials);
+    }
+
+    const changes: { productId: string; name: string; from: string; to: string }[] = [];
+    for (const product of candidates) {
+      const current = product.category?.name ?? "Umum";
+      const target = localTargets.get(product.id) ?? aiTargets[product.name] ?? "Umum";
+      if (!target || target === "Umum" || target.toLowerCase() === current.toLowerCase()) continue;
+      changes.push({ productId: product.id, name: product.name, from: current, to: target });
+      if (changes.length >= 200) break;
+    }
+
+    if (!changes.length) {
+      return clarify(
+        scope === "umum"
+          ? "Tidak ada barang berkategori Umum yang bisa dikelompokkan. Coba: kategorikan semua barang."
+          : "Semua barang sudah punya kategori yang sesuai.",
+        source,
+      );
+    }
+
+    const details = changes.slice(0, 8).map((change) => `${change.name}: ${change.from} → ${change.to}`);
+    if (changes.length > 8) details.push(`… dan ${changes.length - 8} barang lainnya`);
+
+    return {
+      kind: "action",
+      source,
+      reply: `Saya menemukan ${changes.length} barang yang bisa dikelompokkan. Periksa daftarnya, lalu klik Jalankan.`,
+      action: {
+        intent: "recategorize",
+        summary: `Kategorikan ulang ${changes.length} barang`,
+        args: { scope, changes: changes.map((change) => ({ productId: change.productId, category: change.to })) },
+        details,
       },
     };
   }
@@ -343,6 +418,32 @@ export type AssistantActionResult = { message: string; productId?: string };
 
 export async function executeAssistantAction(workspaceId: string, action: AssistantAction): Promise<AssistantActionResult> {
   const args = action.args;
+
+  if (action.intent === "recategorize") {
+    const changes = Array.isArray(args.changes) ? args.changes : [];
+    if (!changes.length) throw new AssistantActionError("Tidak ada perubahan kategori.");
+    let updated = 0;
+    for (const raw of changes.slice(0, 200)) {
+      const change = raw as { productId?: unknown; category?: unknown };
+      const productId = String(change.productId ?? "");
+      const rawCategory = String(change.category ?? "").trim();
+      if (!productId || !rawCategory) continue;
+      const product = await db.product.findFirst({
+        where: { id: productId, workspaceId, archivedAt: null },
+        select: { id: true, categoryId: true },
+      });
+      if (!product) continue;
+      const categoryName = sanitizeCategory(rawCategory);
+      const category =
+        (await db.category.findFirst({ where: { workspaceId, name: categoryName } })) ??
+        (await db.category.create({ data: { workspaceId, name: categoryName } }));
+      if (category.id === product.categoryId) continue;
+      await db.product.update({ where: { id: product.id }, data: { categoryId: category.id } });
+      updated += 1;
+    }
+    if (!updated) throw new AssistantActionError("Tidak ada barang yang berubah kategorinya.");
+    return { message: `${updated} barang dikelompokkan ulang.` };
+  }
 
   if (action.intent === "add_product") {
     const name = String(args.name ?? "").trim();

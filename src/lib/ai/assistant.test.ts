@@ -61,6 +61,15 @@ describe("local assistant commands", () => {
     if (unit?.kind === "action") expect(unit.args).toMatchObject({ product: "Lampu LED", fields: { unit: "box" } });
   });
 
+  it("parses recategorize commands", () => {
+    const all = parseLocalCommand("kategorikan semua barang");
+    expect(all?.kind).toBe("action");
+    if (all?.kind === "action") expect(all.args).toMatchObject({ scope: "semua" });
+    const umum = parseLocalCommand("rapikan kategori");
+    expect(umum?.kind).toBe("action");
+    if (umum?.kind === "action") expect(umum.args).toMatchObject({ scope: "umum" });
+  });
+
   it("leaves normal questions alone", () => {
     expect(parseLocalCommand("kabel hdmi ada di mana?")).toBeNull();
     expect(parseLocalCommand("catat pembelian baru")).toBeNull();
