@@ -2,6 +2,8 @@
 
 Web dashboard untuk mengelola stok dan operasional inventaris.
 
+**Aplikasi:** <https://wareflow-inventory.vercel.app>
+
 ## Menjalankan aplikasi
 
 ```bash
@@ -13,10 +15,9 @@ npm run dev
 
 Buka `http://localhost:3000`.
 
-Login lokal:
-
-- Email: `owner@wareflow.local`
-- Kata sandi: `wareflow-demo`
+Akun owner dibuat dari `OWNER_EMAIL` dan `OWNER_PASSWORD` di `.env` (lihat `.env.example`).
+Jika keduanya kosong saat development, seed memakai `owner@wareflow.local` / `wareflow-demo`.
+Jangan pernah memakai nilai default itu di production.
 
 ## Konfigurasi email OTP
 
@@ -47,11 +48,42 @@ EMAIL_FROM="Wareflow <no-reply@domain-sendiri.com>"
 
 Jika `BREVO_API_KEY` dan `RESEND_API_KEY` sama-sama diisi, Brevo yang dipakai. Tanpa provider email, kode OTP hanya ditulis ke log server saat development; di production pengiriman akan gagal dengan pesan error (bukan diam-diam).
 
+## AI (Gemini): key sendiri atau key server
+
+Setiap pengguna bisa memasang API key Gemini sendiri lewat **Pengaturan → AI**:
+
+- Key disimpan per workspace, terenkripsi AES-256-GCM, dan hanya ditampilkan sebagai `••••••1234`.
+- Urutan pemakaian: key pengguna → key server → pencarian kata kunci (Tanya Stok).
+- Scan Nota membutuhkan key yang sama; tanpa key, gunakan input pembelian manual.
+
+Di server, isi `AI_KEY_SECRET` (32 byte, base64) agar fitur key pribadi aktif:
+
+```bash
+openssl rand -base64 32
+```
+
+Key server bersifat opsional sebagai fallback:
+
+```env
+GEMINI_API_KEY=""
+GEMINI_MODEL="gemini-3.8-flash"
+```
+
+Model yang disarankan: `gemini-3.8-flash` (akurasi) atau `gemini-3.5-flash-lite` (lebih murah).
+
+## Keamanan
+
+- Sesi httpOnly + SameSite=Lax + Secure di production; semua sesi dicabut saat ganti sandi.
+- OTP 6 digit, 10 menit, maksimal 5 percobaan; rate limit login/daftar/kirim ulang OTP.
+- Semua query data dibatasi `workspaceId`; CSP dan anti-clickjacking aktif.
+- Ekspor CSV menetralkan formula injection; impor hanya `.csv`/`.xlsx` (maks 5 MB).
+- API key AI tidak pernah dikirim balik ke browser dan tidak ditulis ke log.
+
 ## Fitur saat ini
 
-- Dashboard ringkasan stok dan nilai persediaan.
-- Login owner dan session cookie.
-- Daftar/tambah barang yang tersimpan di database lokal.
-- API pembelian atomik, stok keluar/pindah, lokasi, import Excel/CSV, stock count, dan ekspor.
-- API Tanya Stok dan Scan Nota dengan fallback manual ketika Gemini belum dikonfigurasi.
-- Tampilan responsif Liquid Glass untuk desktop dan ponsel.
+- Dashboard ringkasan stok, nilai persediaan, dan barang yang perlu perhatian.
+- Master barang, pembelian multi-item, lokasi/rak, stok keluar/pindah, dan stock count.
+- Import Excel/CSV dengan laporan error dan ekspor CSV.
+- Tanya Stok (AI + fallback kata kunci) dan Scan Nota (Gemini).
+- Pengaturan akun & AI pribadi, Bantuan, tema terang/gelap.
+- Tampilan kaca hangat yang responsif untuk desktop dan ponsel.
