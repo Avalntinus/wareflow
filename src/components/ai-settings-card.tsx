@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { KeyRound, Save, ShieldCheck, Sparkles, Trash2, Zap } from "lucide-react";
 import { Spinner } from "@/components/ui";
 import { apiKeyKind, isPlausibleApiKey, normalizeApiKey } from "@/lib/ai/key-format";
+import { AI_MODELS, DEFAULT_AI_MODEL } from "@/lib/ai/models";
 
 type AiStatus = {
   configured: boolean;
@@ -14,12 +15,10 @@ type AiStatus = {
   personalKeyEnabled: boolean;
 };
 
-const MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"];
-
 export function AiSettingsCard({ notify }: { notify: (kind: "success" | "error", message: string) => void }) {
   const [status, setStatus] = useState<AiStatus | null>(null);
   const [apiKey, setApiKey] = useState("");
-  const [model, setModel] = useState(MODELS[0]);
+  const [model, setModel] = useState(DEFAULT_AI_MODEL);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState("");
@@ -54,7 +53,7 @@ export function AiSettingsCard({ notify }: { notify: (kind: "success" | "error",
     const response = await fetch("/api/account/ai", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ apiKey: normalizedKey, model: model.trim() || MODELS[0] }),
+      body: JSON.stringify({ apiKey: normalizedKey, model: model || DEFAULT_AI_MODEL }),
     });
     const body = await response.json().catch(() => null);
     setSaving(false);
@@ -175,19 +174,23 @@ export function AiSettingsCard({ notify }: { notify: (kind: "success" | "error",
 
         <label>
           <span className="label">Model</span>
-          <input
+          <select
             value={model}
             onChange={(event) => setModel(event.target.value)}
-            list="ai-models"
-            spellCheck={false}
             disabled={!status?.personalKeyEnabled}
             className="input"
-          />
-          <datalist id="ai-models">
-            {MODELS.map((item) => (
-              <option key={item} value={item} />
+          >
+            {AI_MODELS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
             ))}
-          </datalist>
+            {!AI_MODELS.some((item) => item.id === model) && <option value={model}>{model}</option>}
+          </select>
+          <span className="mt-1 block text-[10px] leading-4 text-[#8b959d]">
+            {AI_MODELS.find((item) => item.id === model)?.note ?? "Model kustom."} Untuk paket gratis, pilih
+            Flash-Lite.
+          </span>
         </label>
 
         {error && <p className="rounded-lg bg-[#fff0ee] p-3 text-xs text-[#c96c5e]">{error}</p>}

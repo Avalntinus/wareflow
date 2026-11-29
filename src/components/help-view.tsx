@@ -101,7 +101,8 @@ export function HelpView({ onNavigate }: { onNavigate: (page: PageKey) => void }
             <p className="mt-2 text-[11px] leading-5 text-[#69757e]">
               Tanya Stok selalu punya pencarian cadangan berbasis kata kunci. Untuk jawaban AI penuh, pasang API key
               Gemini Anda di <b>Pengaturan → AI</b>; key disimpan terenkripsi dan biaya pemakaian masuk ke akun Google
-              Anda. Scan Nota memakai key yang sama. Kalau AI belum aktif, gunakan input pembelian manual.
+              Anda. Scan Nota memakai key yang sama. Untuk paket gratis, pilih model Flash-Lite di Pengaturan → AI.
+              Kalau AI belum aktif, gunakan input pembelian manual.
             </p>
           </section>
         </div>

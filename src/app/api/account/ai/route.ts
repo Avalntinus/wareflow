@@ -5,6 +5,7 @@ import { consumeRateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { deleteAiConfig, getAiStatus, saveAiConfig } from "@/lib/ai/credentials";
 import { hasAiSecret } from "@/lib/ai/secret";
 import { normalizeApiKey } from "@/lib/ai/key-format";
+import { DEFAULT_AI_MODEL } from "@/lib/ai/models";
 
 const saveSchema = z.object({
   // AI Studio kini menerbitkan auth key `AQ.Ab...` (mengandung titik), jadi
@@ -21,7 +22,7 @@ const saveSchema = z.object({
     .min(3)
     .max(80)
     .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "Nama model tidak valid.")
-    .default("gemini-3.8-flash"),
+    .default(DEFAULT_AI_MODEL),
 });
 
 export async function GET() {

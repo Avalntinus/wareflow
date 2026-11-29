@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { generateText } from "@/lib/ai/provider";
+import { AiProviderError, generateText } from "@/lib/ai/provider";
+import { DEFAULT_AI_MODEL } from "@/lib/ai/models";
 import { getAiCredentials } from "@/lib/ai/credentials";
 import { assertAiQuota } from "@/lib/ai/quota";
 
@@ -120,16 +121,22 @@ export async function POST(request: Request) {
   const credentials = await getAiCredentials(context.workspaceId);
   let answer = fallbackAnswer(cards);
   let usedAi = false;
+  let aiError: string | null = null;
+  let usedModel: string | null = null;
+  let modelFallback = false;
 
   if (credentials) {
     try {
       const ai = await generateText(
         `Jawab singkat dalam Bahasa Indonesia (maksimal 3 kalimat). Gunakan hanya data kartu berikut dan jangan mengarang. Jika kartu kosong, katakan barang tidak ditemukan dan sarankan kata kunci lain. Data: ${JSON.stringify(cards)}. Pertanyaan pengguna: ${question}`,
         credentials,
+        { fallbackModel: DEFAULT_AI_MODEL },
       );
       if (ai.text.trim()) {
         answer = ai.text.trim();
         usedAi = true;
+        usedModel = ai.model;
+        modelFallback = ai.usedFallbackModel;
       }
       await db.aiUsageLog.create({
         data: {
@@ -141,9 +148,15 @@ export async function POST(request: Request) {
           errorCode: usedAi ? undefined : "AI_EMPTY_RESPONSE",
         },
       });
-    } catch {
+    } catch (error) {
+      aiError = error instanceof AiProviderError ? error.code : "provider";
       await db.aiUsageLog.create({
-        data: { workspaceId: context.workspaceId, feature: "TANYA_STOK", status: "FALLBACK", errorCode: "AI_UNAVAILABLE" },
+        data: {
+          workspaceId: context.workspaceId,
+          feature: "TANYA_STOK",
+          status: "FALLBACK",
+          errorCode: `AI_${aiError.toUpperCase()}`,
+        },
       });
     }
   }
@@ -154,5 +167,8 @@ export async function POST(request: Request) {
     fallback: !usedAi,
     aiConfigured: Boolean(credentials),
     aiSource: credentials?.source ?? "none",
+    aiError,
+    model: usedModel ?? credentials?.model ?? null,
+    modelFallback,
   });
 }

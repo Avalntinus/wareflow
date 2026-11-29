@@ -66,10 +66,12 @@ Key server bersifat opsional sebagai fallback:
 
 ```env
 GEMINI_API_KEY=""
-GEMINI_MODEL="gemini-3.8-flash"
+GEMINI_MODEL="gemini-3.5-flash-lite"
 ```
 
-Model yang disarankan: `gemini-3.8-flash` (akurasi) atau `gemini-3.5-flash-lite` (lebih murah).
+Model default: `gemini-3.5-flash-lite` (paling ringan, cocok paket gratis).
+Alternatif: `gemini-3.8-flash` (akurasi lebih baik) atau `gemini-4-hydrogen` (paling kuat).
+Kalau model pilihan sedang sibuk (503), server otomatis mencoba Flash-Lite sekali.
 
 Sejak 2026 AI Studio menerbitkan **auth key** berformat `AQ.Ab...` (mengandung titik).
 Key lama `AIza...` (standard) bisa ditolak Gemini; kalau Tes koneksi gagal, buat key baru di AI Studio.

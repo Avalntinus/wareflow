@@ -1,7 +1,6 @@
 import { db } from "@/lib/db";
 import { decryptSecret, encryptSecret, hasAiSecret, maskKey } from "@/lib/ai/secret";
-
-export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+import { DEFAULT_AI_MODEL } from "@/lib/ai/models";
 
 export type AiSource = "workspace" | "server" | "none";
 
@@ -23,7 +22,7 @@ export type AiStatus = {
 function serverCredentials(): AiCredentials | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) return null;
-  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_AI_MODEL;
   return { apiKey, model, source: "server" };
 }
 
@@ -61,7 +60,7 @@ export async function getAiStatus(workspaceId: string): Promise<AiStatus> {
   return {
     configured: workspaceReady || Boolean(server),
     source: workspaceReady ? "workspace" : server ? "server" : "none",
-    model: workspaceReady && config ? config.model : server?.model ?? DEFAULT_GEMINI_MODEL,
+    model: workspaceReady && config ? config.model : server?.model ?? DEFAULT_AI_MODEL,
     keyHint: workspaceReady && config ? config.keyHint : null,
     serverFallback: Boolean(server),
     personalKeyEnabled: hasAiSecret(),

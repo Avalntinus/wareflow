@@ -10,6 +10,7 @@ type Message = {
   text: string;
   cards?: AiCard[];
   fallback?: boolean;
+  aiError?: string | null;
   error?: boolean;
 };
 
@@ -72,6 +73,7 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
           text: body.answer,
           cards: Array.isArray(body.cards) ? body.cards : [],
           fallback: Boolean(body.fallback),
+          aiError: body.aiError ?? null,
         },
       ]);
     } catch {
@@ -124,7 +126,15 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
                     {message.text}
                   </div>
                   {message.fallback && !message.error && (
-                    <p className="mt-1.5 text-[9px] text-[#a0a8ae]">Mode pencarian kata kunci</p>
+                    <p className="mt-1.5 text-[9px] leading-4 text-[#a0a8ae]">
+                      {message.aiError === "unavailable"
+                        ? "Model AI sedang sibuk — jawaban dari pencarian kata kunci. Coba lagi atau pilih Flash-Lite di Pengaturan."
+                        : message.aiError === "unauthorized"
+                          ? "Key AI ditolak — periksa Pengaturan → AI."
+                          : message.aiError === "quota"
+                            ? "Kuota AI habis — jawaban dari pencarian kata kunci."
+                            : "Mode pencarian kata kunci"}
+                    </p>
                   )}
                   {message.cards && message.cards.length > 0 && (
                     <div className="mt-2 space-y-2">

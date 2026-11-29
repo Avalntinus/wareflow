@@ -1,6 +1,24 @@
 import type { AiCredentials } from "@/lib/ai/credentials";
+import { DEFAULT_AI_MODEL } from "@/lib/ai/models";
 
 export type AiResult = { text: string; inputTokens?: number; outputTokens?: number };
+
+export type AiFailure = "quota" | "unavailable" | "unauthorized" | "model" | "provider" | "network";
+
+export class AiProviderError extends Error {
+  constructor(readonly code: AiFailure) {
+    super(code);
+    this.name = "AiProviderError";
+  }
+}
+
+export function mapGeminiStatus(status: number): AiFailure {
+  if (status === 429) return "quota";
+  if (status === 503) return "unavailable";
+  if (status === 404) return "model";
+  if (status === 400 || status === 401 || status === 403) return "unauthorized";
+  return "provider";
+}
 
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -13,41 +31,82 @@ function apiHeaders(apiKey: string) {
   return { "Content-Type": "application/json", "x-goog-api-key": apiKey };
 }
 
-export async function generateText(prompt: string, credentials: AiCredentials): Promise<AiResult> {
-  const response = await fetch(apiUrl(credentials.model), {
-    method: "POST",
-    headers: apiHeaders(credentials.apiKey),
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error(response.status === 429 ? "AI_QUOTA" : "AI_PROVIDER");
-  const data = (await response.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  return { text: data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "" };
+type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } };
+
+async function request(parts: GeminiPart[], credentials: AiCredentials, timeoutMs: number) {
+  let response: Response;
+  try {
+    response = await fetch(apiUrl(credentials.model), {
+      method: "POST",
+      headers: apiHeaders(credentials.apiKey),
+      body: JSON.stringify({ contents: [{ parts }] }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch {
+    throw new AiProviderError("network");
+  }
+  if (!response.ok) throw new AiProviderError(mapGeminiStatus(response.status));
+  const data = (await response.json()) as {
+    candidates?: { content?: { parts?: { text?: string }[] } }[];
+    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+  };
+  return {
+    text: data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "",
+    inputTokens: data.usageMetadata?.promptTokenCount,
+    outputTokens: data.usageMetadata?.candidatesTokenCount,
+  };
+}
+
+/**
+ * Model pilihan user dicoba dulu. Kalau model sedang sibuk (503) atau tidak
+ * tersedia (404), otomatis ulang sekali dengan model ringan.
+ */
+export async function generateParts(
+  parts: GeminiPart[],
+  credentials: AiCredentials,
+  options: { fallbackModel?: string; timeoutMs?: number } = {},
+) {
+  const timeoutMs = options.timeoutMs ?? 8000;
+  try {
+    const result = await request(parts, credentials, timeoutMs);
+    return { ...result, model: credentials.model, usedFallbackModel: false };
+  } catch (error) {
+    const fallbackModel = options.fallbackModel ?? DEFAULT_AI_MODEL;
+    const canRetry =
+      error instanceof AiProviderError &&
+      (error.code === "unavailable" || error.code === "model") &&
+      credentials.model !== fallbackModel;
+    if (!canRetry) throw error;
+
+    const result = await request(parts, { ...credentials, model: fallbackModel }, timeoutMs);
+    return { ...result, model: fallbackModel, usedFallbackModel: true };
+  }
+}
+
+export async function generateText(
+  prompt: string,
+  credentials: AiCredentials,
+  options: { fallbackModel?: string; timeoutMs?: number } = {},
+) {
+  return generateParts([{ text: prompt }], credentials, options);
 }
 
 export async function testAiCredentials(credentials: AiCredentials) {
   try {
-    const response = await fetch(apiUrl(credentials.model), {
-      method: "POST",
-      headers: apiHeaders(credentials.apiKey),
-      body: JSON.stringify({ contents: [{ parts: [{ text: "Balas dengan satu kata: OK" }] }] }),
-      signal: AbortSignal.timeout(10000),
-    });
-    if (response.ok) return { ok: true as const };
-    if (response.status === 400) {
-      return { ok: false as const, error: "Kunci API ditolak Google (400). Pastikan key benar dan Gemini API aktif di project Anda." };
+    await request([{ text: "Balas dengan satu kata: OK" }], credentials, 10000);
+    return { ok: true as const, model: credentials.model };
+  } catch (error) {
+    if (!(error instanceof AiProviderError)) {
+      return { ok: false as const, error: "Tes koneksi gagal." };
     }
-    if (response.status === 401 || response.status === 403) {
-      return { ok: false as const, error: "Kunci API ditolak Google (401/403). Periksa kembali key Anda." };
-    }
-    if (response.status === 404) {
-      return { ok: false as const, error: "Model tidak tersedia untuk kunci ini. Coba gemini-3.8-flash." };
-    }
-    if (response.status === 429) {
-      return { ok: false as const, error: "Kunci valid, tetapi kuota Gemini sedang habis/dibatasi (429)." };
-    }
-    return { ok: false as const, error: `Google membalas status ${response.status}.` };
-  } catch {
-    return { ok: false as const, error: "Tidak bisa menghubungi Google. Periksa jaringan server." };
+    const messages: Record<AiFailure, string> = {
+      quota: "Kuota Gemini habis/dibatasi (429). Tunggu beberapa saat atau pakai key/proyek lain.",
+      unavailable: "Model sedang sibuk (503). Coba model ringan gemini-3.5-flash-lite.",
+      unauthorized: "Kunci API ditolak Google (400/401/403). Periksa key Anda atau buat key baru.",
+      model: "Model tidak tersedia untuk key ini (404). Pilih gemini-3.5-flash-lite.",
+      network: "Tidak bisa menghubungi Google. Periksa jaringan server.",
+      provider: "Layanan Gemini sedang bermasalah. Coba lagi nanti.",
+    };
+    return { ok: false as const, error: messages[error.code] };
   }
 }

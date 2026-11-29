@@ -3,6 +3,8 @@ import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { assertAiQuota } from "@/lib/ai/quota";
 import { getAiCredentials } from "@/lib/ai/credentials";
+import { AiProviderError, generateParts } from "@/lib/ai/provider";
+import { DEFAULT_AI_MODEL } from "@/lib/ai/models";
 
 export const maxDuration = 30;
 
@@ -22,23 +24,44 @@ export async function POST(request: Request) {
     const credentials = await getAiCredentials(context.workspaceId);
     if (!credentials) return NextResponse.json({ error: "AI belum dikonfigurasi. Pasang key di Pengaturan atau gunakan input manual.", fallback: true }, { status: 503 });
     const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(credentials.model)}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": credentials.apiKey },
-      signal: AbortSignal.timeout(25000),
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: "Baca nota ini dan keluarkan JSON valid dengan bentuk {supplier:string,date:string,invoiceNo:string,items:[{name:string,quantity:number,unit:string,unitCost:number,subtotal:number,confidence:number}],total:number}. Jangan menambahkan markdown." }, { inline_data: { mime_type: file.type || "image/jpeg", data: base64 } }] }],
-      }),
-    });
-    if (!response.ok) throw new Error(response.status === 429 ? "AI_QUOTA" : "AI_PROVIDER");
-    const data = (await response.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-    const raw = data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
-    const extracted = JSON.parse(raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim()) as unknown;
+    const result = await generateParts(
+      [
+        {
+          text: "Baca nota ini dan keluarkan JSON valid dengan bentuk {supplier:string,date:string,invoiceNo:string,items:[{name:string,quantity:number,unit:string,unitCost:number,subtotal:number,confidence:number}],total:number}. Jangan menambahkan markdown.",
+        },
+        { inline_data: { mime_type: file.type || "image/jpeg", data: base64 } },
+      ],
+      credentials,
+      { fallbackModel: DEFAULT_AI_MODEL, timeoutMs: 25000 },
+    );
+    let extracted: unknown;
+    try {
+      extracted = JSON.parse(result.text.replace(/^```json\s*/i, "").replace(/```$/i, "").trim());
+    } catch {
+      throw new SyntaxError("RECEIPT_JSON");
+    }
     await db.aiUsageLog.create({ data: { workspaceId: context.workspaceId, feature: "SCAN_NOTA", status: "BERHASIL" } });
-    return NextResponse.json({ extracted, reviewRequired: true });
+    return NextResponse.json({
+      extracted,
+      reviewRequired: true,
+      model: result.model,
+      modelFallback: result.usedFallbackModel,
+    });
   } catch (error) {
-    const code = error instanceof Error ? error.message : "AI_PROVIDER";
-    await db.aiUsageLog.create({ data: { workspaceId: context.workspaceId, feature: "SCAN_NOTA", status: "GAGAL", errorCode: code } });
-    return NextResponse.json({ error: code === "AI_QUOTA" ? "Kuota AI hari ini sudah habis." : "Nota belum bisa dibaca. Silakan input manual.", fallback: true }, { status: 503 });
+    const code = error instanceof AiProviderError ? error.code : error instanceof SyntaxError ? "parsing" : "provider";
+    const responses = {
+      quota: { status: 429, message: "Kuota Gemini habis/dibatasi (429). Coba lagi nanti atau pakai key/proyek lain." },
+      unavailable: { status: 503, message: "Model AI sedang sibuk (503). Klik lagi, atau pilih model ringan Flash-Lite di Pengaturan." },
+      unauthorized: { status: 400, message: "Key AI ditolak Google. Periksa key di Pengaturan → AI." },
+      model: { status: 400, message: "Model AI tidak tersedia untuk key ini. Pilih gemini-3.5-flash-lite di Pengaturan." },
+      network: { status: 504, message: "Tidak bisa menghubungi Google. Periksa koneksi lalu coba lagi." },
+      parsing: { status: 422, message: "Nota terbaca, tetapi datanya tidak bisa diproses. Coba foto yang lebih jelas atau input manual." },
+      provider: { status: 502, message: "Layanan AI sedang bermasalah. Coba lagi atau input manual." },
+    } as const;
+    const response = responses[code as keyof typeof responses] ?? responses.provider;
+    await db.aiUsageLog.create({
+      data: { workspaceId: context.workspaceId, feature: "SCAN_NOTA", status: "GAGAL", errorCode: `AI_${code.toUpperCase()}` },
+    });
+    return NextResponse.json({ error: response.message, code, fallback: true }, { status: response.status });
   }
 }
