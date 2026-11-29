@@ -1,8 +1,15 @@
 "use client";
 
-import { ArrowUpRight, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Play, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AiCard } from "@/lib/ui";
+
+type AssistantAction = {
+  intent: string;
+  args: Record<string, unknown>;
+  summary: string;
+  details: string[];
+};
 
 type Message = {
   id: string;
@@ -12,21 +19,26 @@ type Message = {
   fallback?: boolean;
   aiError?: string | null;
   error?: boolean;
+  action?: AssistantAction | null;
+  actionState?: "pending" | "running" | "done";
+  actionResult?: string;
+  actionError?: boolean;
 };
 
-const suggestions = ["Kabel HDMI ada di mana?", "Stok lampu", "Barang di gudang"];
+const suggestions = ["Kabel HDMI ada di mana?", "Stok lampu", "Tambah barang Lampu LED 5 pcs"];
 
-export function AiPanel({ onClose }: { onClose: () => void }) {
+export function AiPanel({ onClose, onDataChanged }: { onClose: () => void; onDataChanged?: () => void | Promise<void> }) {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "greeting",
       role: "assistant",
-      text: "Halo 👋 Saya bisa membantu menemukan lokasi dan jumlah stok barang. Tanyakan dengan nama barang, SKU, kategori, atau lokasi.",
+      text: "Halo 👋 Saya bisa mencari barang, menambah barang, mengeluarkan atau menambah stok, dan mengubah harga. Untuk perubahan data, saya akan minta konfirmasi dulu.",
     },
   ]);
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const runningActions = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -70,10 +82,12 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
         {
           id: crypto.randomUUID(),
           role: "assistant",
-          text: body.answer,
+          text: body.reply ?? body.answer ?? "Permintaan diproses.",
           cards: Array.isArray(body.cards) ? body.cards : [],
           fallback: Boolean(body.fallback),
           aiError: body.aiError ?? null,
+          action: body.action ?? null,
+          actionState: "pending",
         },
       ]);
     } catch {
@@ -91,6 +105,56 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
     }
   }
 
+
+  async function runAction(id: string, action: AssistantAction) {
+    // Cegah klik ganda yang bisa mengeksekusi aksi dua kali.
+    if (runningActions.current.has(id)) return;
+    runningActions.current.add(id);
+    setMessages((current) =>
+      current.map((message) =>
+        message.id === id ? { ...message, actionState: "running", actionResult: undefined, actionError: false } : message,
+      ),
+    );
+    try {
+      const response = await fetch("/api/ai/execute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ intent: action.intent, args: action.args }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        setMessages((current) =>
+          current.map((message) =>
+            message.id === id
+              ? { ...message, actionState: "pending", actionResult: body?.error ?? "Aksi gagal dijalankan.", actionError: true }
+              : message,
+          ),
+        );
+        return;
+      }
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === id
+            ? { ...message, actionState: "done", actionResult: body?.message ?? "Selesai.", actionError: false }
+            : message,
+        ),
+      );
+      await onDataChanged?.();
+    } catch {
+      setMessages((current) =>
+        current.map((message) =>
+          message.id === id ? { ...message, actionState: "pending", actionResult: "Koneksi bermasalah.", actionError: true } : message,
+        ),
+      );
+    } finally {
+      runningActions.current.delete(id);
+    }
+  }
+
+  function cancelAction(id: string) {
+    setMessages((current) => current.map((message) => (message.id === id ? { ...message, action: null } : message)));
+  }
+
   return (
     <div className="wd-overlay fixed inset-0 z-50 flex justify-end backdrop-blur-[2px]">
       <button type="button" aria-label="Tutup Tanya Stok" onClick={onClose} className="flex-1 cursor-default" />
@@ -102,7 +166,7 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
             </div>
             <div>
               <h2 className="text-sm font-bold">Tanya Stok</h2>
-              <p className="text-[10px] text-[#89939c]">Asisten pencarian Wareflow</p>
+              <p className="text-[10px] text-[#89939c]">Asisten stok & aksi</p>
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Tutup" className="rounded-lg p-1 text-[#8e989f] hover:bg-[#f4f6f7]">
@@ -136,6 +200,49 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
                             : "Mode pencarian kata kunci"}
                     </p>
                   )}
+                  {message.action && (
+                    <div className="mt-2 rounded-xl border border-[#cfe6e1] bg-white p-3">
+                      <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#2b806f]">
+                        {message.actionState === "done" ? "Aksi selesai" : "Perlu konfirmasi"}
+                      </p>
+                      <p className="mt-1 text-xs font-semibold text-[#294c46]">{message.action.summary}</p>
+                      <ul className="mt-2 space-y-1 text-[10px] leading-4 text-[#5c7772]">
+                        {message.action.details.map((detail) => (
+                          <li key={detail}>• {detail}</li>
+                        ))}
+                      </ul>
+                      {message.actionResult && (
+                        <p
+                          className={`mt-2 rounded-lg p-2 text-[10px] leading-4 ${
+                            message.actionError ? "bg-[#fff0ee] text-[#c96c5e]" : "bg-[#eef7f5] text-[#2b806f]"
+                          }`}
+                        >
+                          {message.actionResult}
+                        </p>
+                      )}
+                      {message.actionState !== "done" && (
+                        <div className="mt-3 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => runAction(message.id, message.action!)}
+                            disabled={message.actionState === "running"}
+                            className="flex items-center gap-1.5 rounded-lg bg-[#1f8f80] px-3 py-2 text-[10px] font-semibold text-white disabled:opacity-50"
+                          >
+                            <Play size={12} /> {message.actionState === "running" ? "Menjalankan..." : "Jalankan"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => cancelAction(message.id)}
+                            disabled={message.actionState === "running"}
+                            className="rounded-lg border border-[#e1e6e8] px-3 py-2 text-[10px] font-semibold text-[#69757e] disabled:opacity-50"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {message.cards && message.cards.length > 0 && (
                     <div className="mt-2 space-y-2">
                       {message.cards.map((card) => (
@@ -238,8 +345,9 @@ export function AiPanel({ onClose }: { onClose: () => void }) {
               </button>
             </div>
           </form>
-          <p className="mt-2 text-center text-[9px] text-[#a2aab0]">
-            AI membantu mencari. Periksa kembali informasi sebelum bertindak.
+          <p className="mt-2 text-center text-[9px] leading-4 text-[#a2aab0]">
+            Bisa juga aksi: tambah barang, keluar/masuk stok, atau ubah harga. Anda akan diminta konfirmasi sebelum data
+            berubah.
           </p>
         </div>
       </div>

@@ -5,6 +5,9 @@ import { AiProviderError, generateText } from "@/lib/ai/provider";
 import { DEFAULT_AI_MODEL } from "@/lib/ai/models";
 import { getAiCredentials } from "@/lib/ai/credentials";
 import { assertAiQuota } from "@/lib/ai/quota";
+import { looksLikeAction, parseLocalCommand } from "@/lib/ai/assistant";
+import { resolveAssistantPlan } from "@/lib/ai/assistant-service";
+import { planWithAi } from "@/lib/ai/assistant-ai";
 
 const STOP_WORDS = new Set([
   "ada", "apa", "apakah", "berapa", "bagaimana", "barang", "barangnya", "bisa", "dengan",
@@ -81,6 +84,23 @@ export async function POST(request: Request) {
   if (!question) return NextResponse.json({ error: "Pertanyaan wajib diisi." }, { status: 400 });
   if (question.length > 300) return NextResponse.json({ error: "Pertanyaan terlalu panjang (maksimal 300 karakter)." }, { status: 400 });
 
+  const credentials = await getAiCredentials(context.workspaceId);
+
+  // Perintah lokal (tanpa AI) untuk aksi umum: tambah barang, keluar/masuk stok, edit.
+  const local = parseLocalCommand(question);
+  if (local) {
+    const resolved = await resolveAssistantPlan(context.workspaceId, local, "local");
+    return NextResponse.json({
+      reply: resolved.reply,
+      action: resolved.kind === "action" ? resolved.action : null,
+      source: resolved.source,
+      cards: [],
+      fallback: false,
+      aiConfigured: Boolean(credentials),
+      aiSource: credentials?.source ?? "none",
+    });
+  }
+
   try {
     await assertAiQuota("TANYA_STOK", context.workspaceId);
   } catch {
@@ -92,6 +112,31 @@ export async function POST(request: Request) {
     include: { stockLevels: { include: { location: true } }, category: true },
     take: 200,
   });
+
+  // Kalimat aksi yang tidak dikenali parser lokal bisa direncanakan oleh AI.
+  if (credentials && looksLikeAction(question)) {
+    const locations = await db.location.findMany({
+      where: { workspaceId: context.workspaceId, archivedAt: null },
+      select: { code: true, name: true },
+    });
+    const plan = await planWithAi(question, credentials, products, locations);
+    if (plan) {
+      const resolved = await resolveAssistantPlan(
+        context.workspaceId,
+        { kind: "action", intent: plan.intent, args: plan.args },
+        "ai",
+      );
+      return NextResponse.json({
+        reply: resolved.reply,
+        action: resolved.kind === "action" ? resolved.action : null,
+        source: resolved.source,
+        cards: [],
+        fallback: false,
+        aiConfigured: true,
+        aiSource: credentials.source,
+      });
+    }
+  }
 
   const tokens = tokenize(question);
   const normalizedQuestion = question.toLowerCase().trim();
@@ -118,7 +163,6 @@ export async function POST(request: Request) {
     };
   });
 
-  const credentials = await getAiCredentials(context.workspaceId);
   let answer = fallbackAnswer(cards);
   let usedAi = false;
   let aiError: string | null = null;

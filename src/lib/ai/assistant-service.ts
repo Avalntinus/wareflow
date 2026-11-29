@@ -1,0 +1,518 @@
+import { db } from "@/lib/db";
+import type { AssistantIntent, ParsedCommand } from "@/lib/ai/assistant";
+
+export type AssistantAction = {
+  intent: AssistantIntent;
+  args: Record<string, unknown>;
+  summary: string;
+  details: string[];
+};
+
+export type ResolvedAssistant =
+  | { kind: "action"; reply: string; action: AssistantAction; source: "local" | "ai" }
+  | { kind: "clarify"; reply: string; source: "local" | "ai" };
+
+type ProductRow = {
+  id: string;
+  name: string;
+  sku: string | null;
+  unit: string;
+  minStock: number;
+  cost: number;
+  normalizedName: string;
+  purchaseItems: { quantity: number; unitCost: number }[];
+  stockLevels: { quantity: number; location: { code: string; name: string } }[];
+};
+
+type LocationRow = { code: string; name: string; type: string };
+
+const rupiah = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
+
+function normalizeKey(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9\s-]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function averageCost(product: ProductRow) {
+  const totalQty = product.purchaseItems.reduce((sum, item) => sum + item.quantity, 0);
+  const totalCost = product.purchaseItems.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
+  return totalQty > 0 ? Math.round(totalCost / totalQty) : product.cost;
+}
+
+function stockOf(product: ProductRow) {
+  return product.stockLevels.reduce((sum, level) => sum + level.quantity, 0);
+}
+
+async function loadProducts(workspaceId: string): Promise<ProductRow[]> {
+  return db.product.findMany({
+    where: { workspaceId, archivedAt: null },
+    include: {
+      stockLevels: { include: { location: true } },
+      purchaseItems: { select: { quantity: true, unitCost: true } },
+    },
+    orderBy: { name: "asc" },
+    take: 300,
+  });
+}
+
+async function loadLocations(workspaceId: string): Promise<LocationRow[]> {
+  return db.location.findMany({
+    where: { workspaceId, archivedAt: null },
+    select: { code: true, name: true, type: true },
+    orderBy: { name: "asc" },
+  });
+}
+
+function defaults(locations: LocationRow[]) {
+  return locations.find((location) => location.code === "GUDANG") ?? locations.find((location) => location.type !== "SISTEM") ?? locations[0];
+}
+
+function matchLocation(locations: LocationRow[], ref: string) {
+  const target = ref.toLowerCase().trim();
+  return locations.find((location) => location.code.toLowerCase() === target || location.name.toLowerCase() === target);
+}
+
+function productLabel(product: ProductRow) {
+  return `${product.name}${product.sku ? ` (${product.sku})` : ""}`;
+}
+
+type ProductResolution = { kind: "product"; product: ProductRow } | { kind: "options"; options: ProductRow[] };
+
+function resolveProduct(products: ProductRow[], ref: string): ProductResolution {
+  const query = ref.trim();
+  if (/^c[a-z0-9]{20,}$/i.test(query)) {
+    const byId = products.find((product) => product.id === query);
+    if (byId) return { kind: "product", product: byId };
+  }
+  const target = normalizeKey(query);
+  if (!target) return { kind: "options", options: [] };
+
+  const exact = products.filter(
+    (product) => product.normalizedName === target || (product.sku ?? "").toLowerCase() === target,
+  );
+  if (exact.length === 1) return { kind: "product", product: exact[0] };
+  if (exact.length > 1) return { kind: "options", options: exact.slice(0, 6) };
+
+  const tokens = target.split(" ").filter((token) => token.length > 1);
+  const scored = products
+    .map((product) => {
+      const haystack = normalizeKey(`${product.name} ${product.sku ?? ""}`);
+      const score = tokens.reduce((sum, token) => sum + (haystack.includes(token) ? 1 : 0), 0);
+      return { product, score };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || a.product.name.localeCompare(b.product.name));
+
+  if (!scored.length) return { kind: "options", options: [] };
+  const best = scored.filter((entry) => entry.score === scored[0].score).map((entry) => entry.product);
+  if (best.length === 1) return { kind: "product", product: best[0] };
+  return { kind: "options", options: best.slice(0, 6) };
+}
+
+function optionList(products: ProductRow[]) {
+  return products.map((product) => `• ${productLabel(product)}`).join("\n");
+}
+
+function clarify(reply: string, source: "local" | "ai"): ResolvedAssistant {
+  return { kind: "clarify", reply, source };
+}
+
+export async function resolveAssistantPlan(
+  workspaceId: string,
+  parsed: ParsedCommand,
+  source: "local" | "ai",
+): Promise<ResolvedAssistant> {
+  if (parsed.kind === "clarify") return clarify(parsed.reply, source);
+
+  const [products, locations] = await Promise.all([loadProducts(workspaceId), loadLocations(workspaceId)]);
+  const fallbackLocation = defaults(locations);
+  const args = parsed.args;
+
+  if (parsed.intent === "add_product") {
+    const name = String(args.name ?? "").trim();
+    if (!name) return clarify("Nama barangnya apa?", source);
+    if (name.length > 120) return clarify("Nama barang terlalu panjang (maksimal 120 karakter).", source);
+
+    const normalized = normalizeKey(name);
+    const duplicate = products.find((product) => product.normalizedName === normalized);
+    if (duplicate) {
+      return clarify(`Barang "${duplicate.name}" sudah ada. Untuk menambah stok, tulis misalnya: tambah stok ${duplicate.name} 5.`, source);
+    }
+
+    const locationRef = String(args.locationCode ?? args.location ?? "");
+    const location = locationRef ? matchLocation(locations, locationRef) : fallbackLocation;
+    if (!location) {
+      return clarify(`Lokasi "${locationRef}" tidak ditemukan. Pilihan: ${locations.map((item) => item.code).join(", ")}.`, source);
+    }
+
+    const stock = Math.max(0, Number(args.stock ?? 0));
+    const category = String(args.category ?? "Umum").trim() || "Umum";
+    const unit = String(args.unit ?? "pcs").trim() || "pcs";
+    const minStock = Math.max(0, Number(args.minStock ?? 0));
+    const cost = Math.max(0, Number(args.cost ?? 0));
+    const sku = typeof args.sku === "string" ? args.sku.trim() : "";
+
+    return {
+      kind: "action",
+      source,
+      reply: `Siap menambahkan "${name}". Periksa detailnya, lalu klik Jalankan.`,
+      action: {
+        intent: "add_product",
+        summary: `Tambah barang ${name}`,
+        args: { name, category, unit, stock, minStock, cost, sku, locationCode: location.code, locationName: location.name },
+        details: [
+          `Kategori: ${category}`,
+          `Satuan: ${unit}`,
+          `Stok awal: ${stock} ${unit} di ${location.name}`,
+          `Harga modal: ${rupiah(cost)}`,
+          `Stok minimum: ${minStock}`,
+          ...(sku ? [`SKU: ${sku}`] : []),
+        ],
+      },
+    };
+  }
+
+  if (parsed.intent === "edit_product") {
+    const ref = String(args.productId ?? args.productName ?? args.product ?? "");
+    const resolved = resolveProduct(products, ref);
+    if (resolved.kind === "options") {
+      if (!resolved.options.length) return clarify(`Barang "${ref}" tidak ditemukan. Sebutkan nama atau SKU yang lebih lengkap.`, source);
+      return clarify(`Ada beberapa barang yang mirip:\n${optionList(resolved.options)}\nSebutkan nama yang paling lengkap.`, source);
+    }
+    const product = resolved.product;
+    const rawFields = (args.fields ?? {}) as Record<string, unknown>;
+    const fields: Record<string, string | number | null> = {};
+    const details: string[] = [];
+
+    if (typeof rawFields.name === "string" && rawFields.name.trim()) {
+      const nextName = rawFields.name.trim().slice(0, 120);
+      const normalized = normalizeKey(nextName);
+      const duplicate = products.find((item) => item.normalizedName === normalized && item.id !== product.id);
+      if (duplicate) return clarify(`Nama "${nextName}" sudah dipakai barang lain.`, source);
+      fields.name = nextName;
+      details.push(`Nama: ${product.name} → ${nextName}`);
+    }
+    if (typeof rawFields.category === "string" && rawFields.category.trim()) {
+      fields.category = rawFields.category.trim().slice(0, 60);
+      details.push(`Kategori: ${fields.category}`);
+    }
+    if (typeof rawFields.unit === "string" && rawFields.unit.trim()) {
+      fields.unit = rawFields.unit.trim().slice(0, 20);
+      details.push(`Satuan: ${product.unit} → ${fields.unit}`);
+    }
+    if (rawFields.sku !== undefined) {
+      fields.sku = String(rawFields.sku).trim().slice(0, 60);
+      details.push(`SKU: ${product.sku ?? "—"} → ${fields.sku || "—"}`);
+    }
+    if (rawFields.minStock !== undefined) {
+      const value = Number(rawFields.minStock);
+      if (!Number.isFinite(value) || value < 0) return clarify("Stok minimum harus angka 0 atau lebih.", source);
+      fields.minStock = Math.round(value);
+      details.push(`Stok minimum: ${product.minStock} → ${fields.minStock}`);
+    }
+    if (rawFields.cost !== undefined) {
+      const value = Number(rawFields.cost);
+      if (!Number.isFinite(value) || value < 0) return clarify("Harga modal harus angka 0 atau lebih.", source);
+      fields.cost = Math.round(value);
+      details.push(`Harga modal: ${rupiah(product.cost)} → ${rupiah(fields.cost)}`);
+    }
+    if (!Object.keys(fields).length) return clarify("Bagian apa yang mau diubah? Sebutkan misalnya harga modal atau satuan.", source);
+
+    return {
+      kind: "action",
+      source,
+      reply: `Siap mengubah ${product.name}. Periksa lalu klik Jalankan.`,
+      action: {
+        intent: "edit_product",
+        summary: `Ubah ${product.name}`,
+        args: { productId: product.id, productName: product.name, fields },
+        details,
+      },
+    };
+  }
+
+  const ref = String(args.productId ?? args.productName ?? args.product ?? "");
+  const resolved = resolveProduct(products, ref);
+  if (resolved.kind === "options") {
+    if (!resolved.options.length) return clarify(`Barang "${ref}" tidak ditemukan. Sebutkan nama atau SKU yang lebih lengkap.`, source);
+    return clarify(`Ada beberapa barang yang mirip:\n${optionList(resolved.options)}\nSebutkan nama yang paling lengkap.`, source);
+  }
+  const product = resolved.product;
+  const quantity = Number(args.quantity ?? 0);
+  if (!Number.isFinite(quantity) || quantity <= 0) return clarify("Jumlahnya harus angka lebih dari 0.", source);
+
+  if (parsed.intent === "stock_out") {
+    const locationRef = String(args.locationCode ?? args.location ?? "");
+    let location = locationRef ? matchLocation(locations, locationRef) : undefined;
+    if (locationRef && !location) {
+      return clarify(`Lokasi "${locationRef}" tidak ditemukan. Pilihan: ${locations.map((item) => item.code).join(", ")}.`, source);
+    }
+    if (!location) {
+      const filled = product.stockLevels.filter((level) => level.quantity > 0);
+      if (filled.length === 1) location = locations.find((item) => item.code === filled[0].location.code);
+      else if (!filled.length) return clarify(`${product.name} tidak punya stok di lokasi mana pun.`, source);
+      else {
+        return clarify(
+          `Stok ${product.name} ada di beberapa lokasi:\n${filled.map((level) => `• ${level.location.name} (${level.quantity} ${product.unit})`).join("\n")}\nSebutkan lokasinya, misalnya: dari ${filled[0].location.code}.`,
+          source,
+        );
+      }
+    }
+    if (!location) return clarify("Lokasi asal tidak ditemukan.", source);
+
+    const level = product.stockLevels.find((entry) => entry.location.code === location.code);
+    const available = level?.quantity ?? 0;
+    if (available < quantity) {
+      return clarify(`Stok ${product.name} di ${location.name} hanya ${available} ${product.unit}.`, source);
+    }
+
+    const reason = String(args.reason ?? "Barang keluar").slice(0, 120);
+    return {
+      kind: "action",
+      source,
+      reply: `Siap mengeluarkan ${quantity} ${product.unit} ${product.name} dari ${location.name}.`,
+      action: {
+        intent: "stock_out",
+        summary: `Keluarkan ${quantity} ${product.unit} ${product.name}`,
+        args: {
+          productId: product.id,
+          productName: product.name,
+          unit: product.unit,
+          quantity,
+          locationCode: location.code,
+          locationName: location.name,
+          reason,
+        },
+        details: [
+          `Lokasi asal: ${location.name} (${location.code})`,
+          `Stok saat ini: ${available} ${product.unit}`,
+          `Sisa setelah aksi: ${available - quantity} ${product.unit}`,
+          `Alasan: ${reason}`,
+        ],
+      },
+    };
+  }
+
+  // stock_in
+  const locationRef = String(args.locationCode ?? args.location ?? "");
+  let location = locationRef ? matchLocation(locations, locationRef) : undefined;
+  if (locationRef && !location) {
+    return clarify(`Lokasi "${locationRef}" tidak ditemukan. Pilihan: ${locations.map((item) => item.code).join(", ")}.`, source);
+  }
+  if (!location) {
+    const filled = product.stockLevels.filter((level) => level.quantity > 0);
+    location = filled.length === 1 ? locations.find((item) => item.code === filled[0].location.code) : fallbackLocation;
+  }
+  if (!location) return clarify("Lokasi tujuan tidak ditemukan. Buat lokasi terlebih dahulu.", source);
+
+  const unitCost = Math.max(0, Number(args.unitCost ?? averageCost(product)));
+  const currentStock = stockOf(product);
+  return {
+    kind: "action",
+    source,
+    reply: `Siap menambah ${quantity} ${product.unit} ${product.name} ke ${location.name}.`,
+    action: {
+      intent: "stock_in",
+      summary: `Tambah stok ${quantity} ${product.unit} ${product.name}`,
+      args: {
+        productId: product.id,
+        productName: product.name,
+        unit: product.unit,
+        quantity,
+        locationCode: location.code,
+        locationName: location.name,
+        unitCost,
+      },
+      details: [
+        `Lokasi tujuan: ${location.name} (${location.code})`,
+        `Stok saat ini: ${currentStock} ${product.unit}`,
+        `Harga modal satuan: ${rupiah(unitCost)}`,
+        `Total: ${rupiah(unitCost * quantity)}`,
+      ],
+    },
+  };
+}
+
+export class AssistantActionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AssistantActionError";
+  }
+}
+
+export type AssistantActionResult = { message: string; productId?: string };
+
+export async function executeAssistantAction(workspaceId: string, action: AssistantAction): Promise<AssistantActionResult> {
+  const args = action.args;
+
+  if (action.intent === "add_product") {
+    const name = String(args.name ?? "").trim();
+    if (!name) throw new AssistantActionError("Nama barang wajib diisi.");
+    const normalizedName = name.toLowerCase().replace(/\s+/g, " ").trim();
+    const duplicate = await db.product.findFirst({ where: { workspaceId, normalizedName, archivedAt: null } });
+    if (duplicate) throw new AssistantActionError(`Barang "${duplicate.name}" sudah ada.`);
+
+    const locationCode = String(args.locationCode ?? "");
+    const location = await db.location.findFirst({ where: { workspaceId, code: locationCode } });
+    if (!location) throw new AssistantActionError("Lokasi tidak ditemukan.");
+
+    const categoryName = String(args.category ?? "Umum").trim() || "Umum";
+    const category =
+      (await db.category.findFirst({ where: { workspaceId, name: categoryName } })) ??
+      (await db.category.create({ data: { workspaceId, name: categoryName } }));
+
+    const stock = Math.max(0, Math.round(Number(args.stock ?? 0)));
+    const unit = String(args.unit ?? "pcs").trim() || "pcs";
+    const created = await db.$transaction(async (tx) => {
+      const product = await tx.product.create({
+        data: {
+          workspaceId,
+          name,
+          normalizedName,
+          sku: typeof args.sku === "string" && args.sku.trim() ? args.sku.trim() : null,
+          categoryId: category.id,
+          unit,
+          minStock: Math.max(0, Math.round(Number(args.minStock ?? 0))),
+          cost: Math.max(0, Math.round(Number(args.cost ?? 0))),
+        },
+      });
+      if (stock > 0) {
+        await tx.stockLevel.create({ data: { productId: product.id, locationId: location.id, quantity: stock } });
+        await tx.stockMovement.create({
+          data: { productId: product.id, locationId: location.id, type: "SALDO_AWAL", quantity: stock, reason: "Ditambahkan lewat asisten" },
+        });
+      }
+      return product;
+    });
+
+    return {
+      productId: created.id,
+      message: `${name} ditambahkan${stock > 0 ? ` dengan stok ${stock} ${unit} di ${location.name}` : " tanpa stok awal"}.`,
+    };
+  }
+
+  if (action.intent === "edit_product") {
+    const productId = String(args.productId ?? "");
+    const product = await db.product.findFirst({ where: { id: productId, workspaceId, archivedAt: null } });
+    if (!product) throw new AssistantActionError("Barang tidak ditemukan.");
+
+    const fields = (args.fields ?? {}) as Record<string, unknown>;
+    const data: Record<string, unknown> = {};
+    const changes: string[] = [];
+
+    if (typeof fields.name === "string" && fields.name.trim() && fields.name !== product.name) {
+      const name = fields.name.trim();
+      const normalizedName = name.toLowerCase().replace(/\s+/g, " ").trim();
+      const duplicate = await db.product.findFirst({
+        where: { workspaceId, normalizedName, archivedAt: null, id: { not: product.id } },
+      });
+      if (duplicate) throw new AssistantActionError(`Nama "${name}" sudah dipakai barang lain.`);
+      data.name = name;
+      data.normalizedName = normalizedName;
+      changes.push("nama");
+    }
+    if (typeof fields.unit === "string" && fields.unit.trim()) {
+      data.unit = fields.unit.trim();
+      changes.push("satuan");
+    }
+    if (fields.sku !== undefined) {
+      data.sku = String(fields.sku).trim() || null;
+      changes.push("SKU");
+    }
+    if (fields.minStock !== undefined) {
+      const value = Number(fields.minStock);
+      if (!Number.isFinite(value) || value < 0) throw new AssistantActionError("Stok minimum tidak valid.");
+      data.minStock = Math.round(value);
+      changes.push("stok minimum");
+    }
+    if (fields.cost !== undefined) {
+      const value = Number(fields.cost);
+      if (!Number.isFinite(value) || value < 0) throw new AssistantActionError("Harga modal tidak valid.");
+      data.cost = Math.round(value);
+      changes.push("harga modal");
+    }
+    if (typeof fields.category === "string" && fields.category.trim()) {
+      const categoryName = fields.category.trim();
+      const category =
+        (await db.category.findFirst({ where: { workspaceId, name: categoryName } })) ??
+        (await db.category.create({ data: { workspaceId, name: categoryName } }));
+      data.categoryId = category.id;
+      changes.push("kategori");
+    }
+
+    if (!changes.length) throw new AssistantActionError("Tidak ada perubahan yang dikenali.");
+    const updated = await db.product.update({ where: { id: product.id }, data });
+    return { productId: updated.id, message: `${updated.name} diperbarui (${changes.join(", ")}).` };
+  }
+
+  const productId = String(args.productId ?? "");
+  const product = await db.product.findFirst({ where: { id: productId, workspaceId, archivedAt: null } });
+  if (!product) throw new AssistantActionError("Barang tidak ditemukan.");
+  const locationCode = String(args.locationCode ?? "");
+  const location = await db.location.findFirst({ where: { workspaceId, code: locationCode } });
+  if (!location) throw new AssistantActionError("Lokasi tidak ditemukan.");
+  const quantity = Math.round(Number(args.quantity ?? 0));
+  if (!Number.isFinite(quantity) || quantity <= 0) throw new AssistantActionError("Jumlah harus lebih dari 0.");
+
+  if (action.intent === "stock_out") {
+    const level = await db.stockLevel.findUnique({
+      where: { productId_locationId: { productId: product.id, locationId: location.id } },
+    });
+    const available = level?.quantity ?? 0;
+    if (available < quantity) throw new AssistantActionError(`Stok di ${location.name} hanya ${available} ${product.unit}.`);
+
+    await db.$transaction([
+      db.stockLevel.update({ where: { id: level!.id }, data: { quantity: { decrement: quantity } } }),
+      db.stockMovement.create({
+        data: {
+          productId: product.id,
+          locationId: location.id,
+          type: "KELUAR",
+          quantity,
+          reason: String(args.reason ?? "Barang keluar").slice(0, 120),
+        },
+      }),
+    ]);
+
+    return {
+      productId: product.id,
+      message: `${quantity} ${product.unit} ${product.name} dikeluarkan dari ${location.name}. Sisa ${available - quantity}.`,
+    };
+  }
+
+  // stock_in
+  const unitCost = Math.max(0, Math.round(Number(args.unitCost ?? product.cost)));
+  const totalCost = unitCost * quantity;
+  await db.$transaction(async (tx) => {
+    const purchase = await tx.purchase.create({
+      data: {
+        workspaceId,
+        purchaseDate: new Date(),
+        notes: "Ditambahkan lewat asisten",
+        totalCost,
+      },
+    });
+    await tx.purchaseItem.create({
+      data: { purchaseId: purchase.id, productId: product.id, locationId: location.id, quantity, unitCost },
+    });
+    await tx.stockLevel.upsert({
+      where: { productId_locationId: { productId: product.id, locationId: location.id } },
+      update: { quantity: { increment: quantity } },
+      create: { productId: product.id, locationId: location.id, quantity },
+    });
+    await tx.stockMovement.create({
+      data: {
+        productId: product.id,
+        locationId: location.id,
+        type: "MASUK",
+        quantity,
+        referenceType: "PURCHASE",
+        referenceId: purchase.id,
+      },
+    });
+  });
+
+  return {
+    productId: product.id,
+    message: `${quantity} ${product.unit} ${product.name} ditambahkan ke ${location.name}.`,
+  };
+}

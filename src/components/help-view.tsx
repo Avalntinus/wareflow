@@ -104,6 +104,11 @@ export function HelpView({ onNavigate }: { onNavigate: (page: PageKey) => void }
               Anda. Scan Nota memakai key yang sama. Untuk paket gratis, pilih model Flash-Lite di Pengaturan → AI.
               Kalau AI belum aktif, gunakan input pembelian manual.
             </p>
+            <p className="mt-2 text-[11px] leading-5 text-[#69757e]">
+              Asisten juga bisa menjalankan aksi: <b>tambah barang</b>, <b>keluarkan 2 Kabel dari RAK-1</b>,
+              <b> tambah stok</b>, atau <b>ubah harga modal</b>. Perintah umum diproses lokal tanpa AI; kalimat yang lebih
+              rumit memakai AI. Semua perubahan data selalu meminta konfirmasi.
+            </p>
           </section>
         </div>
 

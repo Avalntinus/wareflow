@@ -697,7 +697,7 @@ export default function Home() {
           }}
         />
       )}
-      {showAi && <AiPanel onClose={() => setShowAi(false)} />}
+      {showAi && <AiPanel onClose={() => setShowAi(false)} onDataChanged={loadData} />}
       {notice && <Toast kind={notice.kind} message={notice.message} onClose={() => setNotice(null)} />}
     </div>
   );

@@ -33,13 +33,13 @@ function apiHeaders(apiKey: string) {
 
 type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } };
 
-async function request(parts: GeminiPart[], credentials: AiCredentials, timeoutMs: number) {
+async function request(parts: GeminiPart[], credentials: AiCredentials, timeoutMs: number, generationConfig?: Record<string, unknown>) {
   let response: Response;
   try {
     response = await fetch(apiUrl(credentials.model), {
       method: "POST",
       headers: apiHeaders(credentials.apiKey),
-      body: JSON.stringify({ contents: [{ parts }] }),
+      body: JSON.stringify({ contents: [{ parts }], ...(generationConfig ? { generationConfig } : {}) }),
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
@@ -64,11 +64,11 @@ async function request(parts: GeminiPart[], credentials: AiCredentials, timeoutM
 export async function generateParts(
   parts: GeminiPart[],
   credentials: AiCredentials,
-  options: { fallbackModel?: string; timeoutMs?: number } = {},
+  options: { fallbackModel?: string; timeoutMs?: number; generationConfig?: Record<string, unknown> } = {},
 ) {
   const timeoutMs = options.timeoutMs ?? 8000;
   try {
-    const result = await request(parts, credentials, timeoutMs);
+    const result = await request(parts, credentials, timeoutMs, options.generationConfig);
     return { ...result, model: credentials.model, usedFallbackModel: false };
   } catch (error) {
     const fallbackModel = options.fallbackModel ?? DEFAULT_AI_MODEL;
@@ -78,7 +78,7 @@ export async function generateParts(
       credentials.model !== fallbackModel;
     if (!canRetry) throw error;
 
-    const result = await request(parts, { ...credentials, model: fallbackModel }, timeoutMs);
+    const result = await request(parts, { ...credentials, model: fallbackModel }, timeoutMs, options.generationConfig);
     return { ...result, model: fallbackModel, usedFallbackModel: true };
   }
 }
@@ -86,7 +86,7 @@ export async function generateParts(
 export async function generateText(
   prompt: string,
   credentials: AiCredentials,
-  options: { fallbackModel?: string; timeoutMs?: number } = {},
+  options: { fallbackModel?: string; timeoutMs?: number; generationConfig?: Record<string, unknown> } = {},
 ) {
   return generateParts([{ text: prompt }], credentials, options);
 }
