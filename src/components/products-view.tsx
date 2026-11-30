@@ -1,6 +1,6 @@
 "use client";
 
-import { Boxes, Download, Plus, SearchX } from "lucide-react";
+import { Boxes, Download, Plus, ScanLine, SearchX } from "lucide-react";
 import { useState } from "react";
 import { Product } from "@/lib/ui";
 import { EmptyState, PageHeading } from "@/components/ui";
@@ -16,6 +16,7 @@ export function ProductsView({
   onDelete,
   onStock,
   onAddStock,
+  onScan,
 }: {
   products: Product[];
   query: string;
@@ -24,6 +25,7 @@ export function ProductsView({
   onDelete: (product: Product) => void;
   onStock: (product: Product, type: "KELUAR" | "PINDAH") => void;
   onAddStock: (product: Product) => void;
+  onScan: () => void;
 }) {
   const [filter, setFilter] = useState<Filter>("semua");
   const counts = {
@@ -43,6 +45,9 @@ export function ProductsView({
         title="Daftar barang"
         action={
           <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={onScan} aria-label="Scan barcode" className="wd-secondary">
+              <ScanLine size={15} /> Scan
+            </button>
             <a href="/api/export/products" className="wd-secondary">
               <Download size={15} /> Ekspor CSV
             </a>

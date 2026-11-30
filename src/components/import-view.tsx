@@ -70,7 +70,7 @@ export function ImportView({
 
   function downloadTemplate() {
     const csv =
-      "nama;sku;kategori;satuan;jumlah;harga_modal;lokasi_kode;stok_minimum\nLampu LED 12W;LMP-LED-12;Lampu;pcs;10;28000;RAK-2;5\n";
+      "nama;sku;barcode;kategori;satuan;jumlah;harga_modal;lokasi_kode;stok_minimum\nLampu LED 12W;LMP-LED-12;8991234567890;Lampu;pcs;10;28000;RAK-2;5\n";
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;

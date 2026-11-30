@@ -15,7 +15,7 @@ export async function GET() {
     orderBy: { name: "asc" },
   });
 
-  const rows: string[][] = [["nama", "sku", "kategori", "satuan", "stok_total", "stok_minimum", "harga_modal", "lokasi"]];
+  const rows: string[][] = [["nama", "sku", "barcode", "kategori", "satuan", "stok_total", "stok_minimum", "harga_modal", "lokasi"]];
   for (const product of products) {
     const totalPurchased = product.purchaseItems.reduce((sum, item) => sum + item.quantity, 0);
     const totalCost = product.purchaseItems.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
@@ -23,6 +23,7 @@ export async function GET() {
     rows.push([
       product.name,
       product.sku ?? "",
+      product.barcode ?? "",
       product.category?.name ?? "",
       product.unit,
       String(product.stockLevels.reduce((sum, level) => sum + level.quantity, 0)),

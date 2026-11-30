@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 
 const productSchema = z.object({
   name: z.string().trim().min(1),
-  sku: z.string().trim().optional(),
+  sku: z.string().trim().max(60).optional(),
+  barcode: z.string().trim().max(64).optional(),
   category: z.string().trim().min(1).default("Umum"),
   unit: z.string().trim().min(1).default("pcs"),
   minStock: z.number().int().min(0).default(0),
@@ -47,8 +48,18 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Data barang tidak valid.", details: parsed.error.flatten() }, { status: 400 });
   const input = parsed.data;
   const normalizedName = input.name.toLowerCase().replace(/\s+/g, " ").trim();
-  const duplicate = await db.product.findFirst({ where: { workspaceId: context.workspaceId, archivedAt: null, OR: [{ normalizedName }, ...(input.sku ? [{ sku: input.sku }] : [])] } });
-  if (duplicate) return NextResponse.json({ error: "Nama atau SKU barang sudah digunakan." }, { status: 409 });
+  const duplicate = await db.product.findFirst({
+    where: {
+      workspaceId: context.workspaceId,
+      archivedAt: null,
+      OR: [
+        { normalizedName },
+        ...(input.sku ? [{ sku: input.sku }] : []),
+        ...(input.barcode ? [{ barcode: input.barcode }] : []),
+      ],
+    },
+  });
+  if (duplicate) return NextResponse.json({ error: "Nama, SKU, atau barcode barang sudah digunakan." }, { status: 409 });
   const category = await db.category.findFirst({ where: { workspaceId: context.workspaceId, name: input.category } }) ?? await db.category.create({ data: { workspaceId: context.workspaceId, name: input.category } });
   const location = await db.location.findFirst({ where: { workspaceId: context.workspaceId, code: input.locationCode } });
   if (!location) return NextResponse.json({ error: "Lokasi tidak ditemukan." }, { status: 400 });
@@ -59,6 +70,7 @@ export async function POST(request: Request) {
         name: input.name,
         normalizedName,
         sku: input.sku || null,
+        barcode: input.barcode || null,
         unit: input.unit,
         minStock: input.minStock,
         cost: input.cost,
@@ -79,7 +91,7 @@ export async function PATCH(request: Request) {
   if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
   const body = await request.json().catch(() => null);
   const id = typeof body?.id === "string" ? body.id : "";
-  const parsed = productSchema.pick({ name: true, sku: true, category: true, unit: true, minStock: true, cost: true }).safeParse(body);
+  const parsed = productSchema.pick({ name: true, sku: true, barcode: true, category: true, unit: true, minStock: true, cost: true }).safeParse(body);
   if (!id || !parsed.success) return NextResponse.json({ error: "Data barang tidak valid.", details: parsed.success ? undefined : parsed.error.flatten() }, { status: 400 });
 
   const input = parsed.data;
@@ -91,10 +103,14 @@ export async function PATCH(request: Request) {
       workspaceId: context.workspaceId,
       archivedAt: null,
       id: { not: id },
-      OR: [{ normalizedName }, ...(input.sku ? [{ sku: input.sku }] : [])],
+      OR: [
+        { normalizedName },
+        ...(input.sku ? [{ sku: input.sku }] : []),
+        ...(input.barcode ? [{ barcode: input.barcode }] : []),
+      ],
     },
   });
-  if (duplicate) return NextResponse.json({ error: "Nama atau SKU barang sudah digunakan." }, { status: 409 });
+  if (duplicate) return NextResponse.json({ error: "Nama, SKU, atau barcode barang sudah digunakan." }, { status: 409 });
 
   const category = await db.category.findFirst({ where: { workspaceId: context.workspaceId, name: input.category } }) ?? await db.category.create({ data: { workspaceId: context.workspaceId, name: input.category } });
   const product = await db.product.update({
@@ -103,6 +119,7 @@ export async function PATCH(request: Request) {
       name: input.name,
       normalizedName,
       sku: input.sku || null,
+      barcode: input.barcode || null,
       unit: input.unit,
       minStock: input.minStock,
       cost: input.cost,

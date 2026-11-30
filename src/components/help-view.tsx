@@ -122,7 +122,7 @@ export function HelpView({ onNavigate }: { onNavigate: (page: PageKey) => void }
               File CSV atau Excel (.xlsx) dengan kolom berikut:
             </p>
             <code className="mt-3 block overflow-x-auto rounded-lg bg-[#f6f8f9] p-3 text-[10px] leading-5 text-[#4d5962]">
-              nama;sku;kategori;satuan;jumlah;harga_modal;lokasi_kode;stok_minimum
+              nama;sku;barcode;kategori;satuan;jumlah;harga_modal;lokasi_kode;stok_minimum
             </code>
             <button
               type="button"

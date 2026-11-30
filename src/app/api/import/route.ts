@@ -86,9 +86,45 @@ export async function POST(request: Request) {
     const category = await db.category.findFirst({ where: { workspaceId: context.workspaceId, name: categoryName } }) ?? await db.category.create({ data: { workspaceId: context.workspaceId, name: categoryName } });
     const cost = Math.max(0, Math.round(parseNumber(row.harga_modal ?? row.cost)));
     const existingProduct = await db.product.findFirst({ where: { workspaceId: context.workspaceId, normalizedName } });
+    const barcode = String(row.barcode ?? "").trim() || null;
+    if (barcode) {
+      const barcodeOwner = await db.product.findFirst({
+        where: {
+          workspaceId: context.workspaceId,
+          barcode,
+          archivedAt: null,
+          ...(existingProduct ? { id: { not: existingProduct.id } } : {}),
+        },
+        select: { name: true },
+      });
+      if (barcodeOwner) {
+        errors.push({ row: index + 2, reason: `Barcode ${barcode} sudah dipakai ${barcodeOwner.name}.` });
+        continue;
+      }
+    }
     const product = existingProduct
-      ? await db.product.update({ where: { id: existingProduct.id }, data: { categoryId: category.id, updatedAt: new Date(), ...(cost > 0 ? { cost } : {}) } })
-      : await db.product.create({ data: { workspaceId: context.workspaceId, name, normalizedName, sku: String(row.sku ?? "").trim() || null, categoryId: category.id, unit: String(row.satuan ?? "pcs"), minStock: Math.max(0, Math.round(parseNumber(row.stok_minimum))), cost } });
+      ? await db.product.update({
+          where: { id: existingProduct.id },
+          data: {
+            categoryId: category.id,
+            updatedAt: new Date(),
+            ...(cost > 0 ? { cost } : {}),
+            ...(barcode ? { barcode } : {}),
+          },
+        })
+      : await db.product.create({
+          data: {
+            workspaceId: context.workspaceId,
+            name,
+            normalizedName,
+            sku: String(row.sku ?? "").trim() || null,
+            barcode,
+            categoryId: category.id,
+            unit: String(row.satuan ?? "pcs"),
+            minStock: Math.max(0, Math.round(parseNumber(row.stok_minimum))),
+            cost,
+          },
+        });
     const quantity = Math.max(0, Math.round(parseNumber(row.jumlah)));
     if (quantity > 0) {
       await db.$transaction([

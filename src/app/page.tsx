@@ -34,6 +34,7 @@ import {
 } from "@/lib/ui";
 import { Toast } from "@/components/ui";
 import { InstallAppMenuItem } from "@/components/install-app";
+import { ScanBarcodeModal } from "@/components/scan-barcode-modal";
 import { DashboardView } from "@/components/dashboard-view";
 import { ProductsView } from "@/components/products-view";
 import { PurchasesView } from "@/components/purchases-view";
@@ -108,6 +109,8 @@ export default function Home() {
   const [showAi, setShowAi] = useState(false);
   const [stockAction, setStockAction] = useState<{ product: Product; type: "KELUAR" | "PINDAH" } | null>(null);
   const [stockAdjust, setStockAdjust] = useState<{ product: Product; mode: "in" | "adjust" } | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
+  const [newBarcode, setNewBarcode] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [todayLabel, setTodayLabel] = useState("");
   const [todayShort, setTodayShort] = useState("");
@@ -329,6 +332,7 @@ export default function Home() {
           onDelete={deleteProduct}
           onStock={(product, type) => setStockAction({ product, type })}
           onAddStock={(product) => setStockAdjust({ product, mode: "in" })}
+          onScan={() => setShowScanner(true)}
         />
       );
     }
@@ -677,7 +681,11 @@ export default function Home() {
       {showAdd && (
         <AddProductModal
           locations={locations}
-          onClose={() => setShowAdd(false)}
+          initialBarcode={newBarcode}
+          onClose={() => {
+            setShowAdd(false);
+            setNewBarcode("");
+          }}
           onSubmit={(values) => saveProduct(values)}
         />
       )}
@@ -703,6 +711,29 @@ export default function Home() {
           onSaved={async () => {
             await loadData();
             notify("success", "Perubahan stok berhasil disimpan.");
+          }}
+        />
+      )}
+      {showScanner && (
+        <ScanBarcodeModal
+          products={products}
+          onClose={() => setShowScanner(false)}
+          onAddStock={(product) => {
+            setShowScanner(false);
+            setStockAdjust({ product, mode: "in" });
+          }}
+          onStockOut={(product) => {
+            setShowScanner(false);
+            setStockAction({ product, type: "KELUAR" });
+          }}
+          onEdit={(product) => {
+            setShowScanner(false);
+            setEditingProduct(product);
+          }}
+          onCreate={(code) => {
+            setShowScanner(false);
+            setNewBarcode(code);
+            setShowAdd(true);
           }}
         />
       )}

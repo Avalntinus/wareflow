@@ -78,6 +78,7 @@ model Product {
   id          String          @id @default(cuid())
   workspaceId String?
   sku         String?
+  barcode     String?
   name        String
   normalizedName String
   unit        String          @default("pcs")
@@ -97,6 +98,7 @@ model Product {
   workspace   Workspace?       @relation(fields: [workspaceId], references: [id])
   @@unique([workspaceId, normalizedName])
   @@unique([workspaceId, sku])
+  @@index([workspaceId, barcode])
   @@index([normalizedName])
 }
 

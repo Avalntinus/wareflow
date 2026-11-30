@@ -119,7 +119,7 @@ export function ProductTable({ products, onEdit, onDelete, onStock, onAddStock }
                       </div>
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold">{product.name}</p>
-                        <p className="mt-1 text-[10px] text-[#a0a8ae]">{product.sku}</p>
+                        <p className="mt-1 truncate text-[10px] text-[#a0a8ae]">{product.sku}{product.barcode ? ` · ${product.barcode}` : ""}</p>
                       </div>
                     </div>
                   </td>
@@ -167,7 +167,8 @@ export function ProductTable({ products, onEdit, onDelete, onStock, onAddStock }
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-semibold">{product.name}</p>
                   <p className="mt-1 truncate text-[10px] text-[#a0a8ae]">
-                    {product.sku} · {product.category}
+                    {product.sku}
+                    {product.barcode ? ` · ${product.barcode}` : ""} · {product.category}
                   </p>
                 </div>
                 <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-bold ${statusBadgeClasses(product.status)}`}>

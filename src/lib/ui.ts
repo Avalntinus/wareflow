@@ -12,6 +12,7 @@ export type Product = {
   name: string;
   category: string;
   sku: string;
+  barcode: string | null;
   unit: string;
   stock: number;
   minStock: number;
@@ -125,6 +126,7 @@ type ApiProduct = {
   id: string;
   name: string;
   sku: string | null;
+  barcode: string | null;
   unit: string;
   minStock: number;
   avgCost: number;
@@ -145,6 +147,7 @@ export function mapProduct(item: ApiProduct): Product {
     name: item.name,
     category: item.category?.name ?? "Umum",
     sku: item.sku ?? "—",
+    barcode: item.barcode ?? null,
     unit: item.unit,
     stock,
     minStock: item.minStock,

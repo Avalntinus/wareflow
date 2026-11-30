@@ -9,6 +9,7 @@ export type ProductFormValues = {
   name: string;
   category: string;
   sku: string;
+  barcode: string;
   unit: string;
   minStock: number;
   cost: number;
@@ -19,12 +20,14 @@ export type ProductFormValues = {
 export function AddProductModal({
   product,
   locations,
+  initialBarcode = "",
   onClose,
   onSubmit,
   onAdjustStock,
 }: {
   product?: Product;
   locations: Location[];
+  initialBarcode?: string;
   onClose: () => void;
   onSubmit: (values: ProductFormValues) => Promise<{ ok: true } | { ok: false; error: string }>;
   onAdjustStock?: () => void;
@@ -44,6 +47,7 @@ export function AddProductModal({
       name: String(form.get("name") ?? "").trim(),
       category: String(form.get("category") ?? "").trim(),
       sku: String(form.get("sku") ?? "").trim(),
+      barcode: String(form.get("barcode") ?? "").trim(),
       unit,
       minStock: Number(form.get("minStock") ?? 0),
       cost: Number(form.get("cost") ?? 0),
@@ -80,6 +84,16 @@ export function AddProductModal({
         <label>
           <span className="label">SKU <small>(opsional)</small></span>
           <input name="sku" defaultValue={product?.sku === "—" ? "" : product?.sku} placeholder="KBL-001" className="input" />
+        </label>
+        <label>
+          <span className="label">Barcode <small>(opsional)</small></span>
+          <input
+            name="barcode"
+            defaultValue={product?.barcode ?? initialBarcode}
+            placeholder="Scan atau ketik barcode"
+            autoComplete="off"
+            className="input"
+          />
         </label>
         <label>
           <span className="label">Satuan</span>
