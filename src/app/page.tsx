@@ -33,6 +33,7 @@ import {
   mapProduct,
 } from "@/lib/ui";
 import { Toast } from "@/components/ui";
+import { InstallAppMenuItem } from "@/components/install-app";
 import { DashboardView } from "@/components/dashboard-view";
 import { ProductsView } from "@/components/products-view";
 import { PurchasesView } from "@/components/purchases-view";
@@ -557,6 +558,7 @@ export default function Home() {
                     <button type="button" className="wd-menu-item" onClick={() => navigate("bantuan")}>
                       <CircleHelp /> Bantuan
                     </button>
+                    <InstallAppMenuItem />
                     <button type="button" className="wd-menu-item" data-danger="true" onClick={logout}>
                       <LogOut /> Keluar
                     </button>

@@ -76,6 +76,15 @@ Kalau model pilihan sedang sibuk (503), server otomatis mencoba Flash-Lite sekal
 Sejak 2026 AI Studio menerbitkan **auth key** berformat `AQ.Ab...` (mengandung titik).
 Key lama `AIza...` (standard) bisa ditolak Gemini; kalau Tes koneksi gagal, buat key baru di AI Studio.
 
+## Pasang sebagai aplikasi (PWA)
+
+Buka aplikasi di Chrome/Edge (Android atau desktop), lalu pilih **Pasang aplikasi**
+(atau ikon install di address bar). Di iPhone/iPad: Safari → **Bagikan** →
+**Tambah ke Layar Utama**.
+
+Setelah terpasang, Wareflow terbuka tanpa address bar dan menampilkan halaman
+pemberitahuan saat offline. Data tetap membutuhkan koneksi.
+
 ## Keamanan
 
 - Sesi httpOnly + SameSite=Lax + Secure di production; semua sesi dicabut saat ganti sandi.
@@ -95,3 +104,4 @@ Key lama `AIza...` (standard) bisa ditolak Gemini; kalau Tes koneksi gagal, buat
 - Asisten (AI + fallback kata kunci) dan Scan Nota (Gemini).
 - Pengaturan akun & AI pribadi, Bantuan, tema terang/gelap.
 - Tampilan kaca hangat yang responsif untuk desktop dan ponsel.
+- PWA: bisa dipasang di layar utama dan punya halaman offline.

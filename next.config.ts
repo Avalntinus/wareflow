@@ -21,6 +21,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/login",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
+      {
         source: "/:path*",
         headers: [
           { key: "Content-Security-Policy", value: contentSecurityPolicy },

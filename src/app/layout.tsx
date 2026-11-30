@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
 import "./globals.css";
+import { PwaRegister } from "@/components/pwa-register";
 
 const manrope = Manrope({
   variable: "--font-manrope",
@@ -11,6 +12,22 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   title: "Wareflow — Manajemen Inventaris",
   description: "Aplikasi manajemen stok dan inventaris",
+  applicationName: "Wareflow",
+  appleWebApp: { capable: true, title: "Wareflow", statusBarStyle: "default" },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#f6ece2",
 };
 
 const themeScript = `try{var t=localStorage.getItem("wd-theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t}}catch(e){}`;
@@ -27,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <img src="/wd-backdrop.jpg" alt="" fetchPriority="high" />
         </div>
         {children}
+        <PwaRegister />
       </body>
     </html>
   );

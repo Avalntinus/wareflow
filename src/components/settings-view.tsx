@@ -5,6 +5,7 @@ import { useState } from "react";
 import { AccountInfo, formatDate } from "@/lib/ui";
 import { PageHeading, Spinner } from "@/components/ui";
 import { AiSettingsCard } from "@/components/ai-settings-card";
+import { InstallAppCard } from "@/components/install-app";
 
 export function SettingsView({
   account,
@@ -212,6 +213,8 @@ export function SettingsView({
               <span className="text-[#d9a49b]">Logout</span>
             </button>
           </section>
+
+          <InstallAppCard />
         </div>
       </div>
     </>
