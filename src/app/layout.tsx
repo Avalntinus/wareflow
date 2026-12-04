@@ -30,7 +30,7 @@ export const viewport: Viewport = {
   themeColor: "#f6ece2",
 };
 
-const themeScript = `try{var t=localStorage.getItem("wd-theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t}}catch(e){}`;
+const themeScript = `try{var t=localStorage.getItem("wd-theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t}var d=JSON.parse(localStorage.getItem("wd-display")||"{}");var r=document.documentElement;if(d.mode==="simple")r.dataset.display="simple";if(d.textSize==="large")r.dataset.text="large";if(d.background==="plain")r.dataset.background="plain"}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

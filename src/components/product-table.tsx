@@ -1,14 +1,11 @@
 "use client";
 
-import { ArrowDownLeft, Boxes, PackagePlus, Pencil, Trash2, Warehouse } from "lucide-react";
+import { Boxes, Settings2 } from "lucide-react";
 import { Product, formatRupiah } from "@/lib/ui";
 
 type ProductTableProps = {
   products: Product[];
-  onEdit?: (product: Product) => void;
-  onDelete?: (product: Product) => void;
-  onStock?: (product: Product, type: "KELUAR" | "PINDAH") => void;
-  onAddStock?: (product: Product) => void;
+  onManage?: (product: Product) => void;
 };
 
 function statusClasses(status: Product["status"]) {
@@ -28,70 +25,21 @@ function locationLabel(product: Product) {
   return filled.length ? filled.map((location) => location.name).join(", ") : "Belum ditempatkan";
 }
 
-function RowActions({ product, onEdit, onDelete, onStock, onAddStock }: Omit<ProductTableProps, "products"> & { product: Product }) {
-  if (!onEdit && !onDelete && !onStock && !onAddStock) return null;
+function ManageButton({ product, onManage }: Omit<ProductTableProps, "products"> & { product: Product }) {
+  if (!onManage) return null;
   return (
-    <>
-      {onAddStock && (
-        <button
-          type="button"
-          title="Tambah stok"
-          aria-label={`Tambah stok ${product.name}`}
-          onClick={() => onAddStock(product)}
-          className="rounded-lg p-2 text-[#2b806f] hover:bg-[#eef7f5]"
-        >
-          <PackagePlus size={15} />
-        </button>
-      )}
-      {onStock && (
-        <>
-          <button
-            type="button"
-            title="Barang keluar"
-            aria-label={`Barang keluar ${product.name}`}
-            onClick={() => onStock(product, "KELUAR")}
-            className="rounded-lg p-2 text-[#c48624] hover:bg-[#fff5e3]"
-          >
-            <ArrowDownLeft size={15} />
-          </button>
-          <button
-            type="button"
-            title="Pindahkan barang"
-            aria-label={`Pindahkan ${product.name}`}
-            onClick={() => onStock(product, "PINDAH")}
-            className="rounded-lg p-2 text-[#5b83d4] hover:bg-[#edf3ff]"
-          >
-            <Warehouse size={15} />
-          </button>
-        </>
-      )}
-      {onEdit && (
-        <button
-          type="button"
-          title="Edit barang"
-          aria-label={`Edit ${product.name}`}
-          onClick={() => onEdit(product)}
-          className="rounded-lg p-2 text-[#70808c] hover:bg-[#f2f5f6]"
-        >
-          <Pencil size={15} />
-        </button>
-      )}
-      {onDelete && (
-        <button
-          type="button"
-          title="Hapus barang"
-          aria-label={`Hapus ${product.name}`}
-          onClick={() => onDelete(product)}
-          className="rounded-lg p-2 text-[#d97163] hover:bg-[#fff0ee]"
-        >
-          <Trash2 size={15} />
-        </button>
-      )}
-    </>
+    <button
+      type="button"
+      onClick={() => onManage(product)}
+      aria-label={`Kelola ${product.name}`}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e9eb] bg-white px-2.5 py-1.5 text-[10px] font-semibold text-[#5f6c76] hover:bg-[#f8fafb]"
+    >
+      <Settings2 size={13} /> Kelola
+    </button>
   );
 }
 
-export function ProductTable({ products, onEdit, onDelete, onStock, onAddStock }: ProductTableProps) {
+export function ProductTable({ products, onManage }: ProductTableProps) {
   return (
     <>
       <div className="hidden overflow-x-auto md:block">
@@ -103,7 +51,7 @@ export function ProductTable({ products, onEdit, onDelete, onStock, onAddStock }
               <th className="pb-3 font-semibold">Stok</th>
               <th className="pb-3 font-semibold">Lokasi</th>
               <th className="pb-3 text-right font-semibold">Harga modal</th>
-              {(onEdit || onDelete || onStock || onAddStock) && <th className="pb-3 text-right font-semibold">Aksi</th>}
+              {onManage && <th className="pb-3 text-right font-semibold">Aksi</th>}
             </tr>
           </thead>
           <tbody>
@@ -119,7 +67,10 @@ export function ProductTable({ products, onEdit, onDelete, onStock, onAddStock }
                       </div>
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold">{product.name}</p>
-                        <p className="mt-1 truncate text-[10px] text-[#a0a8ae]">{product.sku}{product.barcode ? ` · ${product.barcode}` : ""}</p>
+                        <p className="mt-1 truncate text-[10px] text-[#a0a8ae]">
+                          {product.sku}
+                          {product.barcode ? ` · ${product.barcode}` : ""}
+                        </p>
                       </div>
                     </div>
                   </td>
@@ -141,10 +92,10 @@ export function ProductTable({ products, onEdit, onDelete, onStock, onAddStock }
                   <td className="py-4 pr-4 text-right text-xs font-semibold">
                     {product.avgCost > 0 ? formatRupiah(product.avgCost) : <span className="text-[#b3bac0]">—</span>}
                   </td>
-                  {(onEdit || onDelete || onStock || onAddStock) && (
+                  {onManage && (
                     <td className="py-4">
-                      <div className="flex justify-end gap-1">
-                        <RowActions product={product} onEdit={onEdit} onDelete={onDelete} onStock={onStock} onAddStock={onAddStock} />
+                      <div className="flex justify-end">
+                        <ManageButton product={product} onManage={onManage} />
                       </div>
                     </td>
                   )}
@@ -193,9 +144,16 @@ export function ProductTable({ products, onEdit, onDelete, onStock, onAddStock }
                   <dd className="mt-0.5 text-[11px] text-[#69757e]">{label}</dd>
                 </div>
               </dl>
-              {(onEdit || onDelete || onStock || onAddStock) && (
-                <div className="mt-2 flex justify-end gap-1 border-t border-[#f1f2f3] pt-2">
-                  <RowActions product={product} onEdit={onEdit} onDelete={onDelete} onStock={onStock} onAddStock={onAddStock} />
+              {onManage && (
+                <div className="mt-2 border-t border-[#f1f2f3] pt-2">
+                  <button
+                    type="button"
+                    onClick={() => onManage(product)}
+                    aria-label={`Kelola ${product.name}`}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#e5e9eb] bg-white py-2 text-[10px] font-semibold text-[#5f6c76]"
+                  >
+                    <Settings2 size={13} /> Kelola
+                  </button>
                 </div>
               )}
             </article>

@@ -20,7 +20,7 @@ import {
   Warehouse,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import {
   AccountInfo,
@@ -34,6 +34,7 @@ import {
 } from "@/lib/ui";
 import { Toast } from "@/components/ui";
 import { InstallAppMenuItem } from "@/components/install-app";
+import { getDisplay, getDisplaySnapshot, subscribeDisplay } from "@/lib/display-store";
 import { ScanBarcodeModal } from "@/components/scan-barcode-modal";
 import { DashboardView } from "@/components/dashboard-view";
 import { ProductsView } from "@/components/products-view";
@@ -45,7 +46,7 @@ import { ScanReceiptView } from "@/components/scan-receipt-view";
 import { SettingsView } from "@/components/settings-view";
 import { HelpView } from "@/components/help-view";
 import { AiPanel } from "@/components/ai-panel";
-import { AddProductModal, AdjustStockModal, ProductFormValues, StockActionModal } from "@/components/inventory-modals";
+import { AddProductModal, AdjustStockModal, ManageProductModal, ProductFormValues, StockActionModal } from "@/components/inventory-modals";
 
 type PageKey =
   | "ringkasan"
@@ -63,8 +64,8 @@ const mainNav: { key: PageKey; label: string; short: string; icon: typeof Layout
   { key: "barang", label: "Barang", short: "Barang", icon: Boxes },
   { key: "pembelian", label: "Pembelian", short: "Beli", icon: PackagePlus },
   { key: "lokasi", label: "Lokasi", short: "Lokasi", icon: Warehouse },
-  { key: "import", label: "Import data", short: "Import", icon: FileSpreadsheet },
-  { key: "stock-count", label: "Stock Count", short: "Hitung", icon: ClipboardCheck },
+  { key: "import", label: "Impor Barang", short: "Impor", icon: FileSpreadsheet },
+  { key: "stock-count", label: "Hitung Stok", short: "Hitung", icon: ClipboardCheck },
   { key: "scan-nota", label: "Scan Nota", short: "Scan", icon: Camera },
 ];
 
@@ -80,8 +81,8 @@ const titles: Record<PageKey, string> = {
   barang: "Barang",
   pembelian: "Pembelian",
   lokasi: "Lokasi",
-  import: "Import data",
-  "stock-count": "Stock Count",
+  import: "Impor Barang",
+  "stock-count": "Hitung Stok",
   "scan-nota": "Scan Nota",
   pengaturan: "Pengaturan",
   bantuan: "Bantuan",
@@ -110,8 +111,17 @@ export default function Home() {
   const [stockAction, setStockAction] = useState<{ product: Product; type: "KELUAR" | "PINDAH" } | null>(null);
   const [stockAdjust, setStockAdjust] = useState<{ product: Product; mode: "in" | "adjust" } | null>(null);
   const [showScanner, setShowScanner] = useState(false);
+  const [managingProduct, setManagingProduct] = useState<Product | null>(null);
   const [newBarcode, setNewBarcode] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
+  useSyncExternalStore(subscribeDisplay, getDisplaySnapshot, () => "full:normal:photo");
+  const display = getDisplay();
+  const simpleMode = display.mode === "simple";
+  const hiddenPages = useMemo(() => new Set<PageKey>(["import", "stock-count", "scan-nota"]), []);
+  const visibleMainNav = useMemo(
+    () => (simpleMode ? mainNav.filter((item) => !hiddenPages.has(item.key)) : mainNav),
+    [simpleMode, hiddenPages],
+  );
   const [todayLabel, setTodayLabel] = useState("");
   const [todayShort, setTodayShort] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -203,6 +213,14 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    if (simpleMode && hiddenPages.has(active)) {
+      // Modul lanjutan disembunyikan di mode sederhana.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setActive("ringkasan");
+    }
+  }, [simpleMode, active, hiddenPages]);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -243,6 +261,7 @@ export default function Home() {
   }
 
   function navigate(page: PageKey) {
+    if (simpleMode && hiddenPages.has(page)) page = "ringkasan";
     setActive(page);
     setMobileMenu(false);
     setNotifOpen(false);
@@ -309,8 +328,8 @@ export default function Home() {
           onAdd={() => setShowAdd(true)}
           onAi={() => setShowAi(true)}
           onNavigate={navigate}
-          onEdit={setEditingProduct}
-          onDelete={deleteProduct}
+          onManage={setManagingProduct}
+          simpleMode={simpleMode}
         />
       ) : (
         <div className="rounded-2xl border border-[#f0d6d1] bg-[#fff8f6] p-5 text-sm text-[#a45b4f]">
@@ -328,10 +347,7 @@ export default function Home() {
           products={filteredProducts}
           query={query}
           onAdd={() => setShowAdd(true)}
-          onEdit={setEditingProduct}
-          onDelete={deleteProduct}
-          onStock={(product, type) => setStockAction({ product, type })}
-          onAddStock={(product) => setStockAdjust({ product, mode: "in" })}
+          onManage={setManagingProduct}
           onScan={() => setShowScanner(true)}
         />
       );
@@ -398,10 +414,12 @@ export default function Home() {
   function DockButton({
     page,
     label,
+    short,
     icon: Icon,
   }: {
     page: PageKey;
     label: string;
+    short: string;
     icon: typeof LayoutDashboard;
   }) {
     return (
@@ -412,8 +430,8 @@ export default function Home() {
         aria-current={active === page ? "page" : undefined}
       >
         <Icon />
-        <span className="wd-dock-label">{label.length > 9 ? label.split(" ")[0] : label}</span>
-        <span className="wd-dock-tip" aria-hidden="true">{label}</span>
+        <span className="wd-dock-label wd-dock-label-full">{label}</span>
+        <span className="wd-dock-label wd-dock-label-short">{short}</span>
       </button>
     );
   }
@@ -575,12 +593,12 @@ export default function Home() {
 
         <div className="wd-stage-wrap">
           <nav className="wd-dock hidden lg:flex" aria-label="Navigasi utama">
-            {mainNav.map((item) => (
-              <DockButton key={item.key} page={item.key} label={item.label} icon={item.icon} />
+            {visibleMainNav.map((item) => (
+              <DockButton key={item.key} page={item.key} label={item.label} short={item.short} icon={item.icon} />
             ))}
             <span className="wd-dock-sep" aria-hidden="true" />
             {otherNav.map((item) => (
-              <DockButton key={item.key} page={item.key} label={item.label} icon={item.icon} />
+              <DockButton key={item.key} page={item.key} label={item.label} short={item.short} icon={item.icon} />
             ))}
           </nav>
 
@@ -616,7 +634,7 @@ export default function Home() {
       <nav className="wd-dock flex lg:hidden" aria-label="Navigasi utama">
         {mobileDock.map((key) => {
           const item = [...mainNav, ...otherNav].find((entry) => entry.key === key)!;
-          return <DockButton key={key} page={key} label={item.short} icon={item.icon} />;
+          return <DockButton key={key} page={key} label={item.label} short={item.short} icon={item.icon} />;
         })}
         <button type="button" onClick={() => setMobileMenu(true)} aria-label="Semua menu" aria-expanded={mobileMenu}>
           <Menu />
@@ -638,7 +656,7 @@ export default function Home() {
               </button>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {[...mainNav, ...otherNav].map((item) => {
+              {[...visibleMainNav, ...otherNav].map((item) => {
                 const Icon = item.icon;
                 return (
                   <button
@@ -711,6 +729,37 @@ export default function Home() {
           onSaved={async () => {
             await loadData();
             notify("success", "Perubahan stok berhasil disimpan.");
+          }}
+        />
+      )}
+      {managingProduct && (
+        <ManageProductModal
+          product={managingProduct}
+          onClose={() => setManagingProduct(null)}
+          onAddStock={() => {
+            const product = managingProduct;
+            setManagingProduct(null);
+            setStockAdjust({ product, mode: "in" });
+          }}
+          onStockOut={() => {
+            const product = managingProduct;
+            setManagingProduct(null);
+            setStockAction({ product, type: "KELUAR" });
+          }}
+          onMove={() => {
+            const product = managingProduct;
+            setManagingProduct(null);
+            setStockAction({ product, type: "PINDAH" });
+          }}
+          onEdit={() => {
+            const product = managingProduct;
+            setManagingProduct(null);
+            setEditingProduct(product);
+          }}
+          onDelete={() => {
+            const product = managingProduct;
+            setManagingProduct(null);
+            void deleteProduct(product);
           }}
         />
       )}

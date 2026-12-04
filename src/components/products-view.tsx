@@ -12,19 +12,13 @@ export function ProductsView({
   products,
   query,
   onAdd,
-  onEdit,
-  onDelete,
-  onStock,
-  onAddStock,
+  onManage,
   onScan,
 }: {
   products: Product[];
   query: string;
   onAdd: () => void;
-  onEdit: (product: Product) => void;
-  onDelete: (product: Product) => void;
-  onStock: (product: Product, type: "KELUAR" | "PINDAH") => void;
-  onAddStock: (product: Product) => void;
+  onManage: (product: Product) => void;
   onScan: () => void;
 }) {
   const [filter, setFilter] = useState<Filter>("semua");
@@ -115,7 +109,7 @@ export function ProductsView({
             />
           )
         ) : (
-          <ProductTable products={visibleProducts} onEdit={onEdit} onDelete={onDelete} onStock={onStock} onAddStock={onAddStock} />
+          <ProductTable products={visibleProducts} onManage={onManage} />
         )}
       </section>
     </>

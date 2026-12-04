@@ -76,6 +76,19 @@ Kalau model pilihan sedang sibuk (503), server otomatis mencoba Flash-Lite sekal
 Sejak 2026 AI Studio menerbitkan **auth key** berformat `AQ.Ab...` (mengandung titik).
 Key lama `AIza...` (standard) bisa ditolak Gemini; kalau Tes koneksi gagal, buat key baru di AI Studio.
 
+## Tampilan
+
+Buka **Pengaturan → Tampilan**:
+
+- **Mode Lengkap / Sederhana** — mode sederhana menyembunyikan Impor, Hitung Stok,
+  dan Nota, serta memakai latar polos.
+- **Ukuran teks** Normal / Besar.
+- **Latar** Foto / Polos.
+
+Preferensi disimpan di browser (per perangkat). Navigasi desktop memakai label,
+dan setiap barang punya satu tombol **Kelola** untuk tambah stok, keluar, pindah,
+edit, atau hapus.
+
 ## Pasang sebagai aplikasi (PWA)
 
 Buka aplikasi di Chrome/Edge (Android atau desktop), lalu pilih **Pasang aplikasi**

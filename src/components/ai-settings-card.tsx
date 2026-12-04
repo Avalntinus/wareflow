@@ -132,7 +132,7 @@ export function AiSettingsCard({ notify }: { notify: (kind: "success" | "error",
       {status && !status.personalKeyEnabled && (
         <p className="mt-3 rounded-xl bg-[#fff5e3] p-3 text-[11px] leading-5 text-[#8a6a2f]">
           Fitur key pribadi belum diaktifkan admin: server belum mengatur <b>AI_KEY_SECRET</b>. Hubungi pemilik
-          workspace.
+          ruang kerja.
         </p>
       )}
 

@@ -19,16 +19,16 @@ export function DashboardView({
   onAdd,
   onAi,
   onNavigate,
-  onEdit,
-  onDelete,
+  onManage,
+  simpleMode = false,
 }: {
   summary: DashboardSummary;
   products: Product[];
+  simpleMode?: boolean;
   onAdd: () => void;
   onAi: () => void;
   onNavigate: (page: "barang" | "pembelian" | "stock-count") => void;
-  onEdit: (product: Product) => void;
-  onDelete: (product: Product) => void;
+  onManage: (product: Product) => void;
 }) {
   const firstName = summary.user.name.split(/\s+/)[0] || "Pengguna";
   const attention = products.filter((product) => product.status !== "Aman").slice(0, 4);
@@ -76,13 +76,15 @@ export function DashboardView({
             </p>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-2">
+          <div className={`mt-5 grid gap-2 ${simpleMode ? "grid-cols-1" : "grid-cols-2"}`}>
             <button type="button" className="wd-primary" onClick={() => onNavigate("barang")}>
               Lihat barang <ArrowRight />
             </button>
-            <button type="button" className="wd-secondary" onClick={() => onNavigate("stock-count")}>
-              Stock Count
-            </button>
+            {!simpleMode && (
+              <button type="button" className="wd-secondary" onClick={() => onNavigate("stock-count")}>
+                Hitung Stok
+              </button>
+            )}
           </div>
 
           <div className="mt-4 flex rounded-xl bg-[#f8fafb] px-1 py-2">
@@ -250,7 +252,7 @@ export function DashboardView({
             Belum ada barang. Tambahkan barang pertama untuk mulai memantau stok.
           </p>
         ) : (
-          <ProductTable products={products.slice(0, 5)} onEdit={onEdit} onDelete={onDelete} />
+          <ProductTable products={products.slice(0, 5)} onManage={onManage} />
         )}
       </section>
     </>

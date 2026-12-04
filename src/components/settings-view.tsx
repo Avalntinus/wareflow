@@ -6,6 +6,7 @@ import { AccountInfo, formatDate } from "@/lib/ui";
 import { PageHeading, Spinner } from "@/components/ui";
 import { AiSettingsCard } from "@/components/ai-settings-card";
 import { InstallAppCard } from "@/components/install-app";
+import { DisplaySettingsCard } from "@/components/display-settings-card";
 
 export function SettingsView({
   account,
@@ -175,6 +176,8 @@ export function SettingsView({
         </div>
 
         <div className="grid gap-5">
+          <DisplaySettingsCard />
+
           <section className="rounded-2xl border border-[#e6e9ed] bg-white p-5 md:p-6">
             <div className="flex items-center gap-2 text-sm font-bold">
               <ShieldCheck size={17} className="text-[#20897b]" /> Informasi akun
@@ -185,7 +188,7 @@ export function SettingsView({
                 <dd className="font-semibold">{account.role === "OWNER" ? "Pemilik" : "Pengguna"}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-[#8a949d]">Workspace</dt>
+                <dt className="text-[#8a949d]">Ruang kerja</dt>
                 <dd className="max-w-[60%] truncate text-right font-semibold">{account.workspaceName}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">

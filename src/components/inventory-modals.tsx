@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, ArrowDownLeft, ChevronRight, PackagePlus, Pencil, Trash2, Warehouse } from "lucide-react";
 import { Location, Product, defaultLocationCode, formatNumber } from "@/lib/ui";
 import { Modal, Spinner } from "@/components/ui";
 
@@ -82,7 +82,7 @@ export function AddProductModal({
           <input name="category" required defaultValue={product?.category} placeholder="Kabel" className="input" />
         </label>
         <label>
-          <span className="label">SKU <small>(opsional)</small></span>
+          <span className="label">Kode barang (SKU) <small>(opsional)</small></span>
           <input name="sku" defaultValue={product?.sku === "—" ? "" : product?.sku} placeholder="KBL-001" className="input" />
         </label>
         <label>
@@ -552,7 +552,7 @@ export function AdjustStockModal({
         <p className="rounded-lg bg-[#f6f8f9] p-3 text-[11px] leading-5 text-[#7a858d]">
           {mode === "in"
             ? "Penambahan stok dicatat sebagai pembelian, sehingga harga modal rata-rata ikut diperbarui."
-            : "Penyesuaian dicatat sebagai Stock Count/koreksi, sehingga selisih stok punya jejak."}
+            : "Penyesuaian dicatat sebagai Hitung Stok/koreksi, sehingga selisih stok punya jejak."}
         </p>
 
         {error && <p className="rounded-lg bg-[#fff0ee] p-3 text-xs text-[#c96c5e]">{error}</p>}
@@ -570,6 +570,70 @@ export function AdjustStockModal({
           </button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+export function ManageProductModal({
+  product,
+  onClose,
+  onAddStock,
+  onStockOut,
+  onMove,
+  onEdit,
+  onDelete,
+}: {
+  product: Product;
+  onClose: () => void;
+  onAddStock: () => void;
+  onStockOut: () => void;
+  onMove: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const actions = [
+    { icon: PackagePlus, title: "Tambah stok", detail: "Barang masuk atau pembelian", onClick: onAddStock },
+    { icon: ArrowDownLeft, title: "Barang keluar", detail: "Terjual, rusak, atau hilang", onClick: onStockOut },
+    { icon: Warehouse, title: "Pindahkan", detail: "Pindah rak atau gudang", onClick: onMove },
+    { icon: Pencil, title: "Edit barang", detail: "Nama, kategori, harga, barcode", onClick: onEdit },
+    { icon: Trash2, title: "Hapus barang", detail: "Arsipkan dari daftar", onClick: onDelete, danger: true },
+  ];
+
+  return (
+    <Modal
+      title="Kelola barang"
+      description={`${product.name} · stok ${formatNumber(product.stock)} ${product.unit}`}
+      onClose={onClose}
+      width="max-w-md"
+    >
+      <div className="mt-4 grid gap-2">
+        {actions.map(({ icon: Icon, title, detail, onClick, danger }) => (
+          <button
+            key={title}
+            type="button"
+            onClick={onClick}
+            className={`flex items-center gap-3 rounded-xl border p-3 text-left transition hover:bg-[#f8fafb] ${
+              danger ? "border-[#f0d6d1]" : "border-[#eef0f2]"
+            }`}
+          >
+            <span
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                danger ? "bg-[#fff0ee] text-[#d97163]" : "bg-[#f1f7f6] text-[#328e82]"
+              }`}
+            >
+              <Icon size={16} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className={`block text-xs font-semibold ${danger ? "text-[#c96c5e]" : ""}`}>{title}</span>
+              <span className="mt-0.5 block text-[10px] text-[#8b959d]">{detail}</span>
+            </span>
+            <ChevronRight size={15} className="shrink-0 text-[#a0a8ae]" />
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 rounded-lg bg-[#f8fafb] p-3 text-[10px] leading-4 text-[#7e8993]">
+        Setiap perubahan stok tercatat di riwayat (pembelian atau koreksi). Hapus hanya mengarsipkan barang.
+      </p>
     </Modal>
   );
 }

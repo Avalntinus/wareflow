@@ -68,18 +68,18 @@ export function StockCountView({
     const body = await response.json().catch(() => null);
     setSaving(false);
     if (!response.ok) {
-      setError(body?.error ?? "Stock Count gagal disimpan.");
+      setError(body?.error ?? "Hitung stok gagal disimpan.");
       return;
     }
     setCounts({});
     await onSaved();
-    setMessage("Stock Count tersimpan. Selisih stok sudah diterapkan.");
-    notify("success", "Stock Count berhasil disimpan.");
+    setMessage("Hitung stok tersimpan. Selisih stok sudah diterapkan.");
+    notify("success", "Hitung stok berhasil disimpan.");
   }
 
   return (
     <>
-      <PageHeading eyebrow="Cocokkan stok sistem dengan jumlah fisik" title="Stock Count" />
+      <PageHeading eyebrow="Cocokkan stok sistem dengan jumlah fisik" title="Hitung Stok" />
 
       <form onSubmit={save}>
         <section className="rounded-2xl border border-[#e6e9ed] bg-white p-5 md:p-6">

@@ -81,7 +81,7 @@ export function ImportView({
 
   return (
     <>
-      <PageHeading eyebrow="Masukkan banyak barang tanpa mengetik satu per satu" title="Import data" />
+      <PageHeading eyebrow="Masukkan banyak barang tanpa mengetik satu per satu" title="Impor Barang" />
 
       <section className="mx-auto max-w-3xl rounded-2xl border border-[#e6e9ed] bg-white p-6 md:p-8">
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#20897b]">

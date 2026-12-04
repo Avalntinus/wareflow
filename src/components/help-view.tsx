@@ -129,7 +129,7 @@ export function HelpView({ onNavigate }: { onNavigate: (page: PageKey) => void }
               onClick={() => onNavigate("import")}
               className="mt-4 text-[11px] font-semibold text-[#1f8f80]"
             >
-              Buka Import data <ArrowRight className="inline" size={13} />
+              Buka Impor Barang <ArrowRight className="inline" size={13} />
             </button>
           </section>
 
@@ -158,7 +158,7 @@ export function HelpView({ onNavigate }: { onNavigate: (page: PageKey) => void }
           <section className="rounded-2xl border border-[#e6e9ed] bg-white p-5 md:p-6">
             <h3 className="text-sm font-bold">Butuh bantuan lain?</h3>
             <p className="mt-2 text-[11px] leading-5 text-[#69757e]">
-              Hubungi pemilik workspace atau admin Wareflow. Sertakan nama barang, waktu kejadian, dan tangkapan
+              Hubungi pemilik ruang kerja atau admin Wareflow. Sertakan nama barang, waktu kejadian, dan tangkapan
               layar jika ada error.
             </p>
           </section>

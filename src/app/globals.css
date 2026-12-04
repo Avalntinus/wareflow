@@ -36,6 +36,7 @@
   --wd-focus: #194b48;
   --wd-dark-shadow: 35 21 14;
   --wd-page: #ab8e76;
+  --wd-plain: #e9d9c8;
 }
 
 :root[data-theme="dark"] {
@@ -67,6 +68,7 @@
   --wd-focus: #f9bf9b;
   --wd-dark-shadow: 10 4 3;
   --wd-page: #40322b;
+  --wd-plain: #2f2422;
 }
 
 @theme inline {
@@ -724,4 +726,74 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
   .wd-ask kbd { display: none; }
   .wd-panel { padding: 13px; }
   .wd-view-head h1 { font-size: 26px; }
+}
+
+
+/* ------------------------------------------------------------------
+   Preferensi tampilan: teks besar, latar polos, mode sederhana
+------------------------------------------------------------------ */
+
+/* Label kecil dinaikkan sedikit agar lebih terbaca. */
+.text-\[9px\] { font-size: 10px !important; }
+.text-\[10px\] { font-size: 11px !important; }
+
+html[data-text="large"] .text-\[9px\] { font-size: 11px !important; }
+html[data-text="large"] .text-\[10px\] { font-size: 12px !important; }
+html[data-text="large"] .text-\[11px\] { font-size: 13px !important; }
+html[data-text="large"] .text-\[12px\] { font-size: 14px !important; }
+html[data-text="large"] .text-\[13px\] { font-size: 15px !important; }
+html[data-text="large"] .text-xs { font-size: 13.5px !important; line-height: 1.55 !important; }
+html[data-text="large"] .text-sm { font-size: 15px !important; }
+html[data-text="large"] .label { font-size: 12px; }
+html[data-text="large"] .input { height: 46px; font-size: 13.5px; }
+
+/* Latar polos: tanpa foto, panel solid. */
+html[data-background="plain"],
+html[data-display="simple"] { background: var(--wd-plain); }
+html[data-background="plain"] .wd-backdrop,
+html[data-display="simple"] .wd-backdrop { display: none; }
+
+html[data-background="plain"] .wd-stage,
+html[data-display="simple"] .wd-stage,
+html[data-background="plain"] .wd-top,
+html[data-display="simple"] .wd-top,
+html[data-background="plain"] .wd-dock,
+html[data-display="simple"] .wd-dock {
+  background: var(--wd-surface) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-background="plain"] .wd-stage,
+html[data-display="simple"] .wd-stage {
+  box-shadow: 0 10px 30px rgb(var(--wd-dark-shadow) / 12%);
+}
+
+/* Navigasi desktop berlabel (bukan ikon saja). */
+@media (min-width: 1024px) {
+  .wd-dock {
+    inline-size: 184px;
+    padding: 8px;
+    border-radius: 22px;
+  }
+  .wd-dock button {
+    inline-size: 100%;
+    block-size: 42px;
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 0 12px;
+    border-radius: 12px;
+  }
+  .wd-dock-label-full { display: block !important; font-size: 12px; font-weight: 650; letter-spacing: 0.01em; }
+  .wd-dock-label-short { display: none !important; }
+  .wd-dock-tip { display: none !important; }
+}
+
+.wd-dock-label-full { display: none; }
+.wd-dock-label-short { display: none; }
+
+@media (max-width: 1023px) {
+  .wd-dock-label-full { display: none !important; }
+  .wd-dock-label-short { display: block !important; }
 }
