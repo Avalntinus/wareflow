@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
+import { checkLowStockPush } from "@/lib/low-stock-push";
 
 const movementSchema = z.object({
   productId: z.string().min(1),
@@ -52,6 +53,9 @@ export async function POST(request: Request) {
       entityId: input.productId,
       detail: result.detail,
     });
+    if (input.type === "KELUAR") {
+      await checkLowStockPush(input.productId).catch(() => undefined);
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Perubahan stok gagal." }, { status: 400 });

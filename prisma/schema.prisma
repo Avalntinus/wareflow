@@ -21,6 +21,7 @@ model User {
   otpCodes     OtpCode[]
   workspace    Workspace? @relation(fields: [workspaceId], references: [id])
   auditLogs    AuditLog[]
+  pushSubscriptions PushSubscription[]
   @@index([workspaceId])
 }
 
@@ -41,6 +42,7 @@ model Workspace {
   aiConfig   AiConfig?
   invites    WorkspaceInvite[]
   auditLogs  AuditLog[]
+  pushSubscriptions PushSubscription[]
   lowStockAlert  Boolean   @default(true)
   lowStockEmail  String?
   lowStockSentAt DateTime?
@@ -94,6 +96,7 @@ model Product {
   aliases     String          @default("[]")
   categoryId  String?
   archivedAt  DateTime?
+  lowStockNotifiedAt DateTime?
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
   category    Category?       @relation(fields: [categoryId], references: [id])
@@ -296,4 +299,19 @@ model AuditLog {
   user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, createdAt])
+}
+
+model PushSubscription {
+  id          String   @id @default(cuid())
+  userId      String
+  workspaceId String
+  endpoint    String   @unique
+  p256dh      String
+  auth        String
+  createdAt   DateTime @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([userId])
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
+import { checkLowStockPush } from "@/lib/low-stock-push";
 
 const itemSchema = z.object({
   productId: z.string().min(1),
@@ -54,5 +55,6 @@ export async function POST(request: Request) {
     entityId: purchase.id,
     detail: `Mencatat pembelian ${input.items.length} jenis barang (total Rp${totalCost.toLocaleString("id-ID")}).`,
   });
+  await Promise.all(input.items.map((item) => checkLowStockPush(item.productId).catch(() => undefined)));
   return NextResponse.json(purchase, { status: 201 });
 }

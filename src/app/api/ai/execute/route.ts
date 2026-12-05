@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { consumeRateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { AssistantActionError, executeAssistantAction } from "@/lib/ai/assistant-service";
 import { canManage, logAudit } from "@/lib/audit";
+import { checkLowStockPush } from "@/lib/low-stock-push";
 
 const actionSchema = z.object({
   intent: z.enum(["add_product", "stock_out", "stock_in", "edit_product", "recategorize"]),
@@ -46,6 +47,9 @@ export async function POST(request: Request) {
       entityId: result.productId,
       detail: `Asisten: ${result.message}`,
     });
+    if (result.productId && (parsed.data.intent === "stock_out" || parsed.data.intent === "stock_in")) {
+      await checkLowStockPush(result.productId).catch(() => undefined);
+    }
     return NextResponse.json({ ok: true, message: result.message, productId: result.productId });
   } catch (error) {
     const message = error instanceof AssistantActionError ? error.message : "Aksi gagal dijalankan.";

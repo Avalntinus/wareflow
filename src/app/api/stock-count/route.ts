@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
+import { checkLowStockPush } from "@/lib/low-stock-push";
 
 const countSchema = z.object({
   locationCode: z.string().min(1),
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Data stock count tidak valid." }, { status: 400 });
   const location = await db.location.findFirst({ where: { workspaceId: context.workspaceId, code: parsed.data.locationCode } });
   if (!location) return NextResponse.json({ error: "Lokasi tidak ditemukan." }, { status: 400 });
+  const changedProductIds: string[] = [];
   const count = await db.$transaction(async (tx) => {
     const created = await tx.stockCount.create({ data: { workspaceId: context.workspaceId, notes: parsed.data.notes, status: "SELESAI" } });
     for (const item of parsed.data.items) {
@@ -29,6 +31,7 @@ export async function POST(request: Request) {
       if (difference !== 0) {
         await tx.stockLevel.upsert({ where: { productId_locationId: { productId: item.productId, locationId: location.id } }, update: { quantity: item.countedQty }, create: { productId: item.productId, locationId: location.id, quantity: item.countedQty } });
         await tx.stockMovement.create({ data: { productId: item.productId, locationId: location.id, type: "KOREKSI", quantity: difference, reason: `Hitung stok ${created.id}`, userId: context.user.id } });
+        changedProductIds.push(item.productId);
       }
     }
     return created;
@@ -41,5 +44,6 @@ export async function POST(request: Request) {
     entityId: count.id,
     detail: `Hitung stok di ${location.name}: ${parsed.data.items.length} barang.`,
   });
+  await Promise.all(changedProductIds.map((productId) => checkLowStockPush(productId).catch(() => undefined)));
   return NextResponse.json(count, { status: 201 });
 }
