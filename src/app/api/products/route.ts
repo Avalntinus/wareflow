@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { canManage, logAudit } from "@/lib/audit";
 
 const productSchema = z.object({
   name: z.string().trim().min(1),
@@ -83,12 +84,21 @@ export async function POST(request: Request) {
     }
     return created;
   });
+  await logAudit({
+    workspaceId: context.workspaceId,
+    userId: context.user.id,
+    action: "PRODUCT_CREATE",
+    entity: "product",
+    entityId: product.id,
+    detail: `Menambah barang ${product.name}.`,
+  });
   return NextResponse.json(product, { status: 201 });
 }
 
 export async function PATCH(request: Request) {
   const context = await getCurrentWorkspace();
   if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+  if (!canManage(context.user.role)) return NextResponse.json({ error: "Hanya pemilik yang bisa mengubah barang." }, { status: 403 });
   const body = await request.json().catch(() => null);
   const id = typeof body?.id === "string" ? body.id : "";
   const parsed = productSchema.pick({ name: true, sku: true, barcode: true, category: true, unit: true, minStock: true, cost: true }).safeParse(body);
@@ -126,18 +136,35 @@ export async function PATCH(request: Request) {
       categoryId: category.id,
     },
   });
+  await logAudit({
+    workspaceId: context.workspaceId,
+    userId: context.user.id,
+    action: "PRODUCT_UPDATE",
+    entity: "product",
+    entityId: product.id,
+    detail: `Mengubah barang ${product.name}.`,
+  });
   return NextResponse.json(product);
 }
 
 export async function DELETE(request: Request) {
   const context = await getCurrentWorkspace();
   if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+  if (!canManage(context.user.role)) return NextResponse.json({ error: "Hanya pemilik yang bisa menghapus barang." }, { status: 403 });
   const body = await request.json().catch(() => null);
   const id = typeof body?.id === "string" ? body.id : "";
   if (!id) return NextResponse.json({ error: "ID barang tidak valid." }, { status: 400 });
 
-  const product = await db.product.findFirst({ where: { id, workspaceId: context.workspaceId, archivedAt: null }, select: { id: true } });
+  const product = await db.product.findFirst({ where: { id, workspaceId: context.workspaceId, archivedAt: null }, select: { id: true, name: true } });
   if (!product) return NextResponse.json({ error: "Barang tidak ditemukan." }, { status: 404 });
   await db.product.update({ where: { id }, data: { archivedAt: new Date() } });
+  await logAudit({
+    workspaceId: context.workspaceId,
+    userId: context.user.id,
+    action: "PRODUCT_DELETE",
+    entity: "product",
+    entityId: product.id,
+    detail: `Menghapus barang ${product.name}.`,
+  });
   return NextResponse.json({ success: true });
 }

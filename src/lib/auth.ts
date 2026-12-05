@@ -153,7 +153,7 @@ export async function getCurrentUser() {
   return session.user;
 }
 
-export async function ensureWorkspaceForUser(user: { id: string; name: string; role: string; workspaceId: string | null }) {
+export async function ensureWorkspaceForUser(user: { id: string; name: string; email: string; role: string; workspaceId: string | null }) {
   const workspaceId = user.workspaceId
     ? user.workspaceId
     : (await db.$transaction(async (tx) => {
@@ -168,7 +168,8 @@ export async function ensureWorkspaceForUser(user: { id: string; name: string; r
         return workspace.id;
       }));
 
-  if (user.role === "OWNER") {
+  const isBootstrapOwner = user.role === "OWNER" && user.email === (process.env.OWNER_EMAIL ?? "owner@wareflow.local");
+  if (isBootstrapOwner) {
     await db.$transaction([
       db.category.updateMany({ where: { workspaceId: null }, data: { workspaceId } }),
       db.product.updateMany({ where: { workspaceId: null }, data: { workspaceId } }),

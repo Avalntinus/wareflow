@@ -14,12 +14,14 @@ export function ProductsView({
   onAdd,
   onManage,
   onScan,
+  canManage = true,
 }: {
   products: Product[];
   query: string;
   onAdd: () => void;
   onManage: (product: Product) => void;
   onScan: () => void;
+  canManage?: boolean;
 }) {
   const [filter, setFilter] = useState<Filter>("semua");
   const counts = {
@@ -42,9 +44,11 @@ export function ProductsView({
             <button type="button" onClick={onScan} aria-label="Scan barcode" className="wd-secondary">
               <ScanLine size={15} /> Scan
             </button>
-            <a href="/api/export/products" className="wd-secondary">
-              <Download size={15} /> Ekspor CSV
-            </a>
+            {canManage && (
+              <a href="/api/export/products" className="wd-secondary">
+                <Download size={15} /> Ekspor CSV
+              </a>
+            )}
             <button type="button" onClick={onAdd} className="wd-primary">
               <Plus size={16} /> Tambah barang
             </button>

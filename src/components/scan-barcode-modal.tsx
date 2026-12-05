@@ -13,6 +13,7 @@ export function ScanBarcodeModal({
   onStockOut,
   onEdit,
   onCreate,
+  canManage = true,
 }: {
   products: Product[];
   onClose: () => void;
@@ -20,6 +21,7 @@ export function ScanBarcodeModal({
   onStockOut: (product: Product) => void;
   onEdit: (product: Product) => void;
   onCreate: (code: string) => void;
+  canManage?: boolean;
 }) {
   const [manual, setManual] = useState("");
   const [detected, setDetected] = useState<string | null>(null);
@@ -162,7 +164,7 @@ export function ScanBarcodeModal({
                   "Belum ditempatkan"}
               </p>
             </div>
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className={`mt-3 grid gap-2 ${canManage ? "grid-cols-3" : "grid-cols-2"}`}>
               <button
                 type="button"
                 onClick={() => onAddStock(product)}
@@ -177,13 +179,15 @@ export function ScanBarcodeModal({
               >
                 <ArrowDownLeft size={15} /> Keluar
               </button>
-              <button
-                type="button"
-                onClick={() => onEdit(product)}
-                className="flex flex-col items-center gap-1 rounded-xl border border-[#e1e6e8] bg-white px-2 py-2.5 text-[10px] font-semibold text-[#5f6c76]"
-              >
-                <Pencil size={15} /> Edit
-              </button>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => onEdit(product)}
+                  className="flex flex-col items-center gap-1 rounded-xl border border-[#e1e6e8] bg-white px-2 py-2.5 text-[10px] font-semibold text-[#5f6c76]"
+                >
+                  <Pencil size={15} /> Edit
+                </button>
+              )}
             </div>
             <button
               type="button"

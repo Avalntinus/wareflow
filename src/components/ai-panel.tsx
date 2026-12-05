@@ -38,10 +38,12 @@ export function AiPanel({
   onClose,
   onDataChanged,
   onOpenSettings,
+  canManage = true,
 }: {
   onClose: () => void;
   onDataChanged?: () => void | Promise<void>;
   onOpenSettings?: () => void;
+  canManage?: boolean;
 }) {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([
@@ -218,8 +220,10 @@ export function AiPanel({
         <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-5">
           {aiStatus && !aiStatus.configured && (
             <div className="rounded-xl bg-[#fff9ec] p-3 text-[10px] leading-4 text-[#8a6a2f]">
-              Belum terhubung ke Gemini. Perintah lokal tetap jalan; untuk jawaban AI penuh, pasang key Gemini.
-              {onOpenSettings && (
+              {canManage
+                ? "Belum terhubung ke Gemini. Perintah lokal tetap jalan; untuk jawaban AI penuh, pasang key Gemini."
+                : "Belum terhubung ke Gemini. Perintah lokal tetap jalan; minta pemilik memasang key AI."}
+              {canManage && onOpenSettings && (
                 <button type="button" onClick={onOpenSettings} className="ml-1 font-bold underline">
                   Hubungkan
                 </button>

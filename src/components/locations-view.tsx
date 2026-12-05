@@ -10,11 +10,13 @@ export function LocationsView({
   onSaved,
   onOpenProducts,
   notify,
+  canManage = true,
 }: {
   locations: Location[];
   onSaved: () => Promise<void>;
   onOpenProducts: (location: Location) => void;
   notify: (kind: "success" | "error", message: string) => void;
+  canManage?: boolean;
 }) {
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -50,6 +52,7 @@ export function LocationsView({
   return (
     <>
       <PageHeading eyebrow="Atur alamat penyimpanan barang" title="Lokasi gudang & rak" />
+      {canManage && (
       <form onSubmit={addLocation} className="mb-6 rounded-2xl border border-[#e6e9ed] bg-white p-4 md:p-5">
         <div className="grid gap-3 md:grid-cols-[1fr_1fr_160px_auto] md:items-end">
           <label>
@@ -82,6 +85,7 @@ export function LocationsView({
         </div>
         {error && <p className="mt-3 rounded-xl bg-[#fff0ee] p-3 text-xs text-[#c96c5e]">{error}</p>}
       </form>
+      )}
 
       {locations.length === 0 ? (
         <section className="rounded-2xl border border-[#e6e9ed] bg-white">

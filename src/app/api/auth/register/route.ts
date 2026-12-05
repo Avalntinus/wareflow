@@ -22,14 +22,24 @@ export async function POST(request: Request) {
   const email = parsed.data.email.toLowerCase();
   const existing = await db.user.findUnique({ where: { email } });
   if (existing) return NextResponse.json({ error: "Email sudah terdaftar. Silakan masuk." }, { status: 409 });
+
+  const invite = await db.workspaceInvite.findFirst({
+    where: { email, acceptedAt: null, expiresAt: { gt: new Date() } },
+    orderBy: { createdAt: "desc" },
+  });
+
   const user = await db.user.create({
     data: {
       name: parsed.data.name,
       email,
       passwordHash: await hash(parsed.data.password, 12),
-      role: "USER",
+      role: invite ? "STAFF" : "OWNER",
+      workspaceId: invite?.workspaceId ?? null,
     },
   });
+  if (invite) {
+    await db.workspaceInvite.update({ where: { id: invite.id }, data: { acceptedAt: new Date() } });
+  }
   await ensureWorkspaceForUser(user);
   try {
     const devOtp = await issueOtp(user.id, "REGISTER");

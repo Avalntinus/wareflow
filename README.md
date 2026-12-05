@@ -112,6 +112,8 @@ pemberitahuan saat offline. Data tetap membutuhkan koneksi.
 - Master barang, pembelian multi-item, lokasi/rak, stok keluar/pindah, dan stock count.
 - Atur stok per lokasi: tambah stok (tercatat sebagai pembelian) atau sesuaikan jumlah fisik (koreksi).
 - Import Excel/CSV dengan laporan error dan ekspor CSV.
+- Multi-user: pemilik mengundang staf lewat email; staf hanya bisa stok/scan, bukan ubah barang/pengaturan.
+- Audit log aktivitas (barang, stok, pembelian, import, anggota, AI) untuk pemilik.
 - Scan barcode/QR lewat kamera: cari barang, tambah/kurangi stok, atau daftarkan barang baru.
 - Asisten stok: cari, tambah barang, keluar/masuk stok, edit, dan kategorikan otomatis — dengan konfirmasi.
 - Kategori barang baru ditebak dari nama (aturan lokal) dan dibantu AI untuk nama yang tidak dikenali.

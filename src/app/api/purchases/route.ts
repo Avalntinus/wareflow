@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { logAudit } from "@/lib/audit";
 
 const itemSchema = z.object({
   productId: z.string().min(1),
@@ -44,6 +45,14 @@ export async function POST(request: Request) {
       void current;
     }
     return created;
+  });
+  await logAudit({
+    workspaceId: context.workspaceId,
+    userId: context.user.id,
+    action: "PURCHASE_CREATE",
+    entity: "purchase",
+    entityId: purchase.id,
+    detail: `Mencatat pembelian ${input.items.length} jenis barang (total Rp${totalCost.toLocaleString("id-ID")}).`,
   });
   return NextResponse.json(purchase, { status: 201 });
 }

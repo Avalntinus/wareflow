@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { logAudit } from "@/lib/audit";
 
 const countSchema = z.object({
   locationCode: z.string().min(1),
@@ -31,6 +32,14 @@ export async function POST(request: Request) {
       }
     }
     return created;
+  });
+  await logAudit({
+    workspaceId: context.workspaceId,
+    userId: context.user.id,
+    action: "STOCK_COUNT",
+    entity: "stockCount",
+    entityId: count.id,
+    detail: `Hitung stok di ${location.name}: ${parsed.data.items.length} barang.`,
   });
   return NextResponse.json(count, { status: 201 });
 }

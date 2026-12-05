@@ -576,6 +576,7 @@ export function AdjustStockModal({
 
 export function ManageProductModal({
   product,
+  canManage = true,
   onClose,
   onAddStock,
   onStockOut,
@@ -584,6 +585,7 @@ export function ManageProductModal({
   onDelete,
 }: {
   product: Product;
+  canManage?: boolean;
   onClose: () => void;
   onAddStock: () => void;
   onStockOut: () => void;
@@ -595,8 +597,12 @@ export function ManageProductModal({
     { icon: PackagePlus, title: "Tambah stok", detail: "Barang masuk atau pembelian", onClick: onAddStock },
     { icon: ArrowDownLeft, title: "Barang keluar", detail: "Terjual, rusak, atau hilang", onClick: onStockOut },
     { icon: Warehouse, title: "Pindahkan", detail: "Pindah rak atau gudang", onClick: onMove },
-    { icon: Pencil, title: "Edit barang", detail: "Nama, kategori, harga, barcode", onClick: onEdit },
-    { icon: Trash2, title: "Hapus barang", detail: "Arsipkan dari daftar", onClick: onDelete, danger: true },
+    ...(canManage
+      ? [
+          { icon: Pencil, title: "Edit barang", detail: "Nama, kategori, harga, barcode", onClick: onEdit },
+          { icon: Trash2, title: "Hapus barang", detail: "Arsipkan dari daftar", onClick: onDelete, danger: true },
+        ]
+      : []),
   ];
 
   return (

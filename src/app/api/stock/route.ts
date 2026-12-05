@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { logAudit } from "@/lib/audit";
 
 const movementSchema = z.object({
   productId: z.string().min(1),
@@ -35,9 +36,23 @@ export async function POST(request: Request) {
       await tx.stockLevel.upsert({ where: { productId_locationId: { productId: input.productId, locationId: destination.id } }, update: { quantity: { increment: input.quantity } }, create: { productId: input.productId, locationId: destination.id, quantity: input.quantity } });
       await tx.stockMovement.create({ data: { productId: input.productId, locationId: destination.id, fromLocationId: from.id, type: "PINDAH_MASUK", quantity: input.quantity, reason: input.reason } });
     }
-    return { ok: true };
+    return {
+      ok: true,
+      detail:
+        input.type === "KELUAR"
+          ? `Mengeluarkan ${input.quantity} ${product.unit} ${product.name} dari ${from.name} (${input.reason}).`
+          : `Memindahkan ${input.quantity} ${product.unit} ${product.name} dari ${from.name} ke ${input.destinationCode}.`,
+    };
     });
-    return NextResponse.json(result);
+    await logAudit({
+      workspaceId: context.workspaceId,
+      userId: context.user.id,
+      action: input.type === "KELUAR" ? "STOCK_OUT" : "STOCK_MOVE",
+      entity: "product",
+      entityId: input.productId,
+      detail: result.detail,
+    });
+    return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Perubahan stok gagal." }, { status: 400 });
   }

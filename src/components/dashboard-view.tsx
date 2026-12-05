@@ -4,12 +4,16 @@ import {
   AlertTriangle,
   ArrowRight,
   Boxes,
+  CheckCircle2,
   ChevronRight,
+  Circle,
   MapPin,
   PackagePlus,
   Plus,
   Sparkles,
+  X,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { DashboardSummary, Product, formatNumber, formatRupiah } from "@/lib/ui";
 import { ProductTable } from "@/components/product-table";
 
@@ -54,6 +58,13 @@ export function DashboardView({
           </button>
         </div>
       </div>
+
+      <OnboardingCard
+        productCount={products.length}
+        totalUnits={summary.totalUnits}
+        onAdd={onAdd}
+        onNavigate={() => onNavigate("barang")}
+      />
 
       <div className="grid gap-3 xl:grid-cols-[1.02fr_1fr]">
         <section className="wd-panel flex flex-col justify-between">
@@ -308,5 +319,88 @@ function SummaryCard({
         </span>
       </div>
     </article>
+  );
+}
+
+
+function OnboardingCard({
+  productCount,
+  totalUnits,
+  onAdd,
+  onNavigate,
+}: {
+  productCount: number;
+  totalUnits: number;
+  onAdd: () => void;
+  onNavigate: () => void;
+}) {
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    // Preferensi dismiss hanya di perangkat ini.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDismissed(window.localStorage.getItem("wd-onboarding-dismissed") === "1");
+  }, []);
+
+  if (dismissed || (productCount > 0 && totalUnits > 0)) return null;
+
+  const steps = [
+    { done: productCount > 0, title: "Tambah barang", detail: "Ketik, scan barcode, atau impor.", action: onAdd, actionLabel: "Tambah" },
+    { done: totalUnits > 0, title: "Isi stok", detail: "Catat stok awal atau pembelian.", action: onNavigate, actionLabel: "Buka" },
+  ];
+  const completed = steps.filter((step) => step.done).length;
+
+  return (
+    <section className="wd-panel mb-3 border-[#cfe6e1]">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#2b806f]">Mulai dari sini</p>
+          <h2 className="mt-1 text-sm font-bold">Siapkan inventaris dalam 2 langkah</h2>
+          <p className="mt-1 text-[11px] leading-5 text-[#7d685b]">
+            {completed} dari 2 selesai. Setelah itu dashboard akan menampilkan ringkasan stok Anda.
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="Tutup panduan"
+          onClick={() => {
+            window.localStorage.setItem("wd-onboarding-dismissed", "1");
+            setDismissed(true);
+          }}
+          className="rounded-lg p-1 text-[#9aa3aa] hover:bg-[#f8fafb]"
+        >
+          <X size={16} />
+        </button>
+      </div>
+      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        {steps.map((step) => (
+          <div
+            key={step.title}
+            className={`flex items-center gap-3 rounded-xl border p-3 ${
+              step.done ? "border-[#cfe6e1] bg-[#f4fbf9]" : "border-[#eef0f2] bg-white/60"
+            }`}
+          >
+            {step.done ? (
+              <CheckCircle2 size={18} className="shrink-0 text-[#2c8e7a]" />
+            ) : (
+              <Circle size={18} className="shrink-0 text-[#b3bac0]" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold">{step.title}</p>
+              <p className="mt-0.5 text-[10px] text-[#8b959d]">{step.detail}</p>
+            </div>
+            {!step.done && (
+              <button
+                type="button"
+                onClick={step.action}
+                className="shrink-0 rounded-lg border border-[#e1e6e8] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#1f8f80]"
+              >
+                {step.actionLabel}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

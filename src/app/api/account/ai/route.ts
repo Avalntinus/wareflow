@@ -5,6 +5,7 @@ import { consumeRateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { deleteAiConfig, getAiStatus, saveAiConfig } from "@/lib/ai/credentials";
 import { hasAiSecret } from "@/lib/ai/secret";
 import { normalizeApiKey } from "@/lib/ai/key-format";
+import { canManage, logAudit } from "@/lib/audit";
 import { DEFAULT_AI_MODEL } from "@/lib/ai/models";
 
 const saveSchema = z.object({
@@ -34,6 +35,7 @@ export async function GET() {
 export async function PATCH(request: Request) {
   const context = await getCurrentWorkspace();
   if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+  if (!canManage(context.user.role)) return NextResponse.json({ error: "Hanya pemilik yang bisa mengatur AI." }, { status: 403 });
 
   if (!hasAiSecret()) {
     return NextResponse.json(
@@ -53,12 +55,27 @@ export async function PATCH(request: Request) {
   }
 
   await saveAiConfig(context.workspaceId, parsed.data.apiKey, parsed.data.model);
+  await logAudit({
+    workspaceId: context.workspaceId,
+    userId: context.user.id,
+    action: "AI_KEY_SAVE",
+    entity: "ai",
+    detail: `Menyimpan key AI pribadi (model ${parsed.data.model}).`,
+  });
   return NextResponse.json(await getAiStatus(context.workspaceId));
 }
 
 export async function DELETE() {
   const context = await getCurrentWorkspace();
   if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+  if (!canManage(context.user.role)) return NextResponse.json({ error: "Hanya pemilik yang bisa mengatur AI." }, { status: 403 });
   await deleteAiConfig(context.workspaceId);
+  await logAudit({
+    workspaceId: context.workspaceId,
+    userId: context.user.id,
+    action: "AI_KEY_DELETE",
+    entity: "ai",
+    detail: "Menghapus key AI pribadi.",
+  });
   return NextResponse.json(await getAiStatus(context.workspaceId));
 }

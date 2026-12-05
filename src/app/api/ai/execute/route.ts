@@ -4,6 +4,7 @@ import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { consumeRateLimit, tooManyRequests } from "@/lib/rate-limit";
 import { AssistantActionError, executeAssistantAction } from "@/lib/ai/assistant-service";
+import { canManage, logAudit } from "@/lib/audit";
 
 const actionSchema = z.object({
   intent: z.enum(["add_product", "stock_out", "stock_in", "edit_product", "recategorize"]),
@@ -19,6 +20,9 @@ export async function POST(request: Request) {
 
   const parsed = actionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Aksi tidak valid." }, { status: 400 });
+  if (!canManage(context.user.role) && (parsed.data.intent === "edit_product" || parsed.data.intent === "recategorize")) {
+    return NextResponse.json({ error: "Hanya pemilik yang bisa mengubah barang atau kategori." }, { status: 403 });
+  }
 
   try {
     const result = await executeAssistantAction(context.workspaceId, {
@@ -29,6 +33,14 @@ export async function POST(request: Request) {
     });
     await db.aiUsageLog.create({
       data: { workspaceId: context.workspaceId, feature: "AKSI_AI", status: "BERHASIL" },
+    });
+    await logAudit({
+      workspaceId: context.workspaceId,
+      userId: context.user.id,
+      action: "AI_ACTION",
+      entity: "product",
+      entityId: result.productId,
+      detail: `Asisten: ${result.message}`,
     });
     return NextResponse.json({ ok: true, message: result.message, productId: result.productId });
   } catch (error) {

@@ -7,14 +7,17 @@ import { PageHeading, Spinner } from "@/components/ui";
 import { AiSettingsCard } from "@/components/ai-settings-card";
 import { InstallAppCard } from "@/components/install-app";
 import { DisplaySettingsCard } from "@/components/display-settings-card";
+import { MembersCard } from "@/components/members-card";
 
 export function SettingsView({
   account,
+  canManage = true,
   onAccountUpdated,
   onLogout,
   notify,
 }: {
   account: AccountInfo;
+  canManage?: boolean;
   onAccountUpdated: (account: AccountInfo) => void;
   onLogout: () => void;
   notify: (kind: "success" | "error", message: string) => void;
@@ -87,7 +90,8 @@ export function SettingsView({
 
       <div className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
         <div className="grid gap-5">
-          <AiSettingsCard notify={notify} />
+          {canManage && <AiSettingsCard notify={notify} />}
+          {canManage && <MembersCard notify={notify} />}
 
           <section className="rounded-2xl border border-[#e6e9ed] bg-white p-5 md:p-6">
             <div className="flex items-center gap-2 text-sm font-bold">
@@ -185,7 +189,7 @@ export function SettingsView({
             <dl className="mt-4 space-y-3 text-xs">
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-[#8a949d]">Peran</dt>
-                <dd className="font-semibold">{account.role === "OWNER" ? "Pemilik" : "Pengguna"}</dd>
+                <dd className="font-semibold">{account.role === "STAFF" ? "Staf" : "Pemilik"}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-[#8a949d]">Ruang kerja</dt>
@@ -200,13 +204,15 @@ export function SettingsView({
 
           <section className="rounded-2xl border border-[#e6e9ed] bg-white p-5 md:p-6">
             <h3 className="text-sm font-bold">Data & sesi</h3>
-            <a
-              href="/api/export/products"
-              className="mt-4 flex items-center justify-between rounded-xl border border-[#e4e8ea] px-4 py-3 text-xs font-semibold text-[#5f6c76] hover:bg-[#f8fafb]"
-            >
-              <span className="flex items-center gap-2"><Download size={15} /> Ekspor semua barang (CSV)</span>
-              <span className="text-[#a0a8ae]">Unduh</span>
-            </a>
+            {canManage && (
+              <a
+                href="/api/export/products"
+                className="mt-4 flex items-center justify-between rounded-xl border border-[#e4e8ea] px-4 py-3 text-xs font-semibold text-[#5f6c76] hover:bg-[#f8fafb]"
+              >
+                <span className="flex items-center gap-2"><Download size={15} /> Ekspor semua barang (CSV)</span>
+                <span className="text-[#a0a8ae]">Unduh</span>
+              </a>
+            )}
             <button
               type="button"
               onClick={onLogout}

@@ -20,6 +20,7 @@ model User {
   sessions     Session[]
   otpCodes     OtpCode[]
   workspace    Workspace? @relation(fields: [workspaceId], references: [id])
+  auditLogs    AuditLog[]
   @@index([workspaceId])
 }
 
@@ -38,6 +39,8 @@ model Workspace {
   importBatches ImportBatch[]
   aiUsageLogs AiUsageLog[]
   aiConfig   AiConfig?
+  invites    WorkspaceInvite[]
+  auditLogs  AuditLog[]
 }
 
 model OtpCode {
@@ -259,4 +262,34 @@ model AiConfig {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model WorkspaceInvite {
+  id          String   @id @default(cuid())
+  workspaceId String
+  email       String
+  role        String   @default("STAFF")
+  invitedById String?
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, email])
+  @@index([email])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String?
+  action      String
+  entity      String
+  entityId    String?
+  detail      String
+  createdAt   DateTime @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
 }

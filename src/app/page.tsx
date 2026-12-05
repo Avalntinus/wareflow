@@ -8,6 +8,7 @@ import {
   CircleHelp,
   ClipboardCheck,
   FileSpreadsheet,
+  History,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -36,6 +37,7 @@ import { Toast } from "@/components/ui";
 import { InstallAppMenuItem } from "@/components/install-app";
 import { getDisplay, getDisplaySnapshot, subscribeDisplay } from "@/lib/display-store";
 import { ScanBarcodeModal } from "@/components/scan-barcode-modal";
+import { ActivityView } from "@/components/activity-view";
 import { DashboardView } from "@/components/dashboard-view";
 import { ProductsView } from "@/components/products-view";
 import { PurchasesView } from "@/components/purchases-view";
@@ -56,6 +58,7 @@ type PageKey =
   | "import"
   | "stock-count"
   | "scan-nota"
+  | "aktivitas"
   | "pengaturan"
   | "bantuan";
 
@@ -70,6 +73,7 @@ const mainNav: { key: PageKey; label: string; short: string; icon: typeof Layout
 ];
 
 const otherNav: { key: PageKey; label: string; short: string; icon: typeof Settings }[] = [
+  { key: "aktivitas", label: "Aktivitas", short: "Aktivitas", icon: History },
   { key: "pengaturan", label: "Pengaturan", short: "Akun", icon: Settings },
   { key: "bantuan", label: "Bantuan", short: "Bantuan", icon: CircleHelp },
 ];
@@ -84,6 +88,7 @@ const titles: Record<PageKey, string> = {
   import: "Impor Barang",
   "stock-count": "Hitung Stok",
   "scan-nota": "Scan Nota",
+  aktivitas: "Aktivitas",
   pengaturan: "Pengaturan",
   bantuan: "Bantuan",
 };
@@ -117,10 +122,28 @@ export default function Home() {
   useSyncExternalStore(subscribeDisplay, getDisplaySnapshot, () => "full:normal:photo");
   const display = getDisplay();
   const simpleMode = display.mode === "simple";
-  const hiddenPages = useMemo(() => new Set<PageKey>(["import", "stock-count", "scan-nota"]), []);
+  const canManage = account ? account.role !== "STAFF" : true;
+  const hiddenPages = useMemo(() => {
+    const hidden = new Set<PageKey>();
+    if (simpleMode) {
+      hidden.add("import");
+      hidden.add("stock-count");
+      hidden.add("scan-nota");
+      hidden.add("aktivitas");
+    }
+    if (!canManage) {
+      hidden.add("import");
+      hidden.add("aktivitas");
+    }
+    return hidden;
+  }, [simpleMode, canManage]);
   const visibleMainNav = useMemo(
-    () => (simpleMode ? mainNav.filter((item) => !hiddenPages.has(item.key)) : mainNav),
-    [simpleMode, hiddenPages],
+    () => mainNav.filter((item) => !hiddenPages.has(item.key)),
+    [hiddenPages],
+  );
+  const visibleOtherNav = useMemo(
+    () => otherNav.filter((item) => !hiddenPages.has(item.key)),
+    [hiddenPages],
   );
   const [todayLabel, setTodayLabel] = useState("");
   const [todayShort, setTodayShort] = useState("");
@@ -213,7 +236,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (simpleMode && hiddenPages.has(active)) {
+    if (hiddenPages.has(active)) {
       // Modul lanjutan disembunyikan di mode sederhana.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setActive("ringkasan");
@@ -261,7 +284,7 @@ export default function Home() {
   }
 
   function navigate(page: PageKey) {
-    if (simpleMode && hiddenPages.has(page)) page = "ringkasan";
+    if (hiddenPages.has(page)) page = "ringkasan";
     setActive(page);
     setMobileMenu(false);
     setNotifOpen(false);
@@ -349,6 +372,7 @@ export default function Home() {
           onAdd={() => setShowAdd(true)}
           onManage={setManagingProduct}
           onScan={() => setShowScanner(true)}
+          canManage={canManage}
         />
       );
     }
@@ -367,7 +391,13 @@ export default function Home() {
 
     if (active === "lokasi") {
       return (
-        <LocationsView locations={locations} onSaved={loadData} onOpenProducts={openProductsForLocation} notify={notify} />
+        <LocationsView
+          locations={locations}
+          onSaved={loadData}
+          onOpenProducts={openProductsForLocation}
+          notify={notify}
+          canManage={canManage}
+        />
       );
     }
 
@@ -389,10 +419,13 @@ export default function Home() {
       );
     }
 
+    if (active === "aktivitas" && canManage) return <ActivityView />;
+
     if (active === "pengaturan" && account) {
       return (
         <SettingsView
           account={account}
+          canManage={canManage}
           onAccountUpdated={(updated) => {
             setAccount(updated);
             setSummary((current) => (current ? { ...current, user: { ...current.user, name: updated.name } } : current));
@@ -409,7 +442,7 @@ export default function Home() {
   }
 
   const displayName = account?.name ?? summary?.user.name ?? "Pengguna";
-  const roleLabel = account?.role === "OWNER" ? "Pemilik" : "Akun terverifikasi";
+  const roleLabel = !account ? "Pengguna" : account.role === "STAFF" ? "Staf" : "Pemilik";
 
   function DockButton({
     page,
@@ -597,7 +630,7 @@ export default function Home() {
               <DockButton key={item.key} page={item.key} label={item.label} short={item.short} icon={item.icon} />
             ))}
             <span className="wd-dock-sep" aria-hidden="true" />
-            {otherNav.map((item) => (
+            {visibleOtherNav.map((item) => (
               <DockButton key={item.key} page={item.key} label={item.label} short={item.short} icon={item.icon} />
             ))}
           </nav>
@@ -656,7 +689,7 @@ export default function Home() {
               </button>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {[...visibleMainNav, ...otherNav].map((item) => {
+              {[...visibleMainNav, ...visibleOtherNav].map((item) => {
                 const Icon = item.icon;
                 return (
                   <button
@@ -735,6 +768,7 @@ export default function Home() {
       {managingProduct && (
         <ManageProductModal
           product={managingProduct}
+          canManage={canManage}
           onClose={() => setManagingProduct(null)}
           onAddStock={() => {
             const product = managingProduct;
@@ -766,6 +800,7 @@ export default function Home() {
       {showScanner && (
         <ScanBarcodeModal
           products={products}
+          canManage={canManage}
           onClose={() => setShowScanner(false)}
           onAddStock={(product) => {
             setShowScanner(false);
@@ -802,6 +837,7 @@ export default function Home() {
         <AiPanel
           onClose={() => setShowAi(false)}
           onDataChanged={loadData}
+          canManage={canManage}
           onOpenSettings={() => {
             setShowAi(false);
             setActive("pengaturan");

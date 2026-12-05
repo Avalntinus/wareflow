@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { canManage } from "@/lib/audit";
 
 export async function GET() {
   const context = await getCurrentWorkspace();
   if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+  if (!canManage(context.user.role)) return NextResponse.json({ error: "Hanya pemilik yang bisa mengekspor data." }, { status: 403 });
   const products = await db.product.findMany({
     where: { workspaceId: context.workspaceId, archivedAt: null },
     include: {

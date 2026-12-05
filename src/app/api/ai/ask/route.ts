@@ -8,6 +8,7 @@ import { assertAiQuota } from "@/lib/ai/quota";
 import { looksLikeAction, parseLocalCommand } from "@/lib/ai/assistant";
 import { resolveAssistantPlan } from "@/lib/ai/assistant-service";
 import { planWithAi } from "@/lib/ai/assistant-ai";
+import { canManage } from "@/lib/audit";
 
 const STOP_WORDS = new Set([
   "ada", "apa", "apakah", "berapa", "bagaimana", "barang", "barangnya", "bisa", "dengan",
@@ -89,6 +90,9 @@ export async function POST(request: Request) {
   // Perintah lokal (tanpa AI) untuk aksi umum: tambah barang, keluar/masuk stok, edit.
   const local = parseLocalCommand(question);
   if (local) {
+    if (!canManage(context.user.role) && local.kind === "action" && (local.intent === "edit_product" || local.intent === "recategorize")) {
+      return NextResponse.json({ reply: "Hanya pemilik yang bisa mengubah barang atau kategori.", action: null, source: "local", cards: [], fallback: false });
+    }
     const resolved = await resolveAssistantPlan(context.workspaceId, local, "local", credentials);
     return NextResponse.json({
       reply: resolved.reply,
@@ -121,6 +125,9 @@ export async function POST(request: Request) {
     });
     const plan = await planWithAi(question, credentials, products, locations);
     if (plan) {
+      if (!canManage(context.user.role) && (plan.intent === "edit_product" || plan.intent === "recategorize")) {
+        return NextResponse.json({ reply: "Hanya pemilik yang bisa mengubah barang atau kategori.", action: null, source: "ai", cards: [], fallback: false });
+      }
       const resolved = await resolveAssistantPlan(
         context.workspaceId,
         { kind: "action", intent: plan.intent, args: plan.args },

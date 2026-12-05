@@ -4,6 +4,7 @@ import readXlsxFile from "read-excel-file/node";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { guessCategory } from "@/lib/ai/categories";
+import { canManage, logAudit } from "@/lib/audit";
 
 function parseNumber(value: unknown) {
   return Number(String(value ?? "0").replace(/\./g, "").replace(",", "."));
@@ -38,6 +39,7 @@ function rowsFromCsv(buffer: Buffer): ImportRow[] {
 export async function POST(request: Request) {
   const context = await getCurrentWorkspace();
   if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+  if (!canManage(context.user.role)) return NextResponse.json({ error: "Hanya pemilik yang bisa mengimpor barang." }, { status: 403 });
   const form = await request.formData();
   const file = form.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "File wajib dipilih." }, { status: 400 });
@@ -135,5 +137,12 @@ export async function POST(request: Request) {
     successRows += 1;
   }
   await db.importBatch.create({ data: { workspaceId: context.workspaceId, filename: file.name, status: errors.length ? "SELESAI_DENGAN_ERROR" : "SELESAI", totalRows: rows.length, successRows, failedRows: errors.length, errorReport: JSON.stringify(errors) } });
+  await logAudit({
+    workspaceId: context.workspaceId,
+    userId: context.user.id,
+    action: "IMPORT",
+    entity: "import",
+    detail: `Impor ${file.name}: ${successRows} berhasil, ${errors.length} gagal.`,
+  });
   return NextResponse.json({ totalRows: rows.length, successRows, failedRows: errors.length, errors });
 }
