@@ -1,6 +1,6 @@
 "use client";
 
-import { Boxes, Download, Plus, ScanLine, SearchX } from "lucide-react";
+import { Boxes, Download, Plus, Printer, ScanLine, SearchX } from "lucide-react";
 import { useState } from "react";
 import { Product } from "@/lib/ui";
 import { EmptyState, PageHeading } from "@/components/ui";
@@ -14,6 +14,7 @@ export function ProductsView({
   onAdd,
   onManage,
   onScan,
+  onPrintLabels,
   canManage = true,
 }: {
   products: Product[];
@@ -21,6 +22,7 @@ export function ProductsView({
   onAdd: () => void;
   onManage: (product: Product) => void;
   onScan: () => void;
+  onPrintLabels: () => void;
   canManage?: boolean;
 }) {
   const [filter, setFilter] = useState<Filter>("semua");
@@ -43,6 +45,9 @@ export function ProductsView({
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={onScan} aria-label="Scan barcode" className="wd-secondary">
               <ScanLine size={15} /> Scan
+            </button>
+            <button type="button" onClick={onPrintLabels} className="wd-secondary">
+              <Printer size={15} /> Cetak label
             </button>
             {canManage && (
               <a href="/api/export/products" className="wd-secondary">

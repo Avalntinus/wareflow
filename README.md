@@ -48,6 +48,24 @@ EMAIL_FROM="Wareflow <no-reply@domain-sendiri.com>"
 
 Jika `BREVO_API_KEY` dan `RESEND_API_KEY` sama-sama diisi, Brevo yang dipakai. Tanpa provider email, kode OTP hanya ditulis ke log server saat development; di production pengiriman akan gagal dengan pesan error (bukan diam-diam).
 
+## Pengingat stok menipis
+
+Pemilik bisa menyalakan **Pengaturan → Notifikasi stok menipis**. Penerima default adalah
+email pemilik ruang kerja, dan bisa diganti ke email lain (mis. supervisor gudang).
+
+Pengingat dikirim oleh cron Vercel sekali sehari (08.00 WIB) ke workspace yang punya barang
+dengan stok di bawah/atau sama dengan batas minimum. Tambahkan environment berikut di
+production:
+
+```env
+CRON_SECRET="string-acak-panjang"
+APP_URL="https://wareflow-inventory.vercel.app"
+```
+
+`CRON_SECRET` dipakai Vercel Cron sebagai header `Authorization: Bearer ...`; tanpa nilai ini
+endpoint cron hanya menerima permintaan dari lingkungan non-production. `APP_URL` dipakai
+untuk tautan "Buka Wareflow" di email.
+
 ## AI (Gemini): key sendiri atau key server
 
 Setiap pengguna bisa memasang API key Gemini sendiri lewat **Pengaturan → AI**:
@@ -114,6 +132,8 @@ pemberitahuan saat offline. Data tetap membutuhkan koneksi.
 - Import Excel/CSV dengan laporan error dan ekspor CSV.
 - Multi-user: pemilik mengundang staf lewat email; staf hanya bisa stok/scan, bukan ubah barang/pengaturan.
 - Audit log aktivitas (barang, stok, pembelian, import, anggota, AI) untuk pemilik.
+- Pengingat email stok menipis (sekali sehari lewat cron Vercel + Brevo).
+- Cetak label barcode/SKU ke kertas A4 (2 atau 3 kolom).
 - Scan barcode/QR lewat kamera: cari barang, tambah/kurangi stok, atau daftarkan barang baru.
 - Asisten stok: cari, tambah barang, keluar/masuk stok, edit, dan kategorikan otomatis — dengan konfirmasi.
 - Kategori barang baru ditebak dari nama (aturan lokal) dan dibantu AI untuk nama yang tidak dikenali.

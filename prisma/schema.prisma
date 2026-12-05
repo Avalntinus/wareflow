@@ -41,6 +41,9 @@ model Workspace {
   aiConfig   AiConfig?
   invites    WorkspaceInvite[]
   auditLogs  AuditLog[]
+  lowStockAlert  Boolean   @default(true)
+  lowStockEmail  String?
+  lowStockSentAt DateTime?
 }
 
 model OtpCode {

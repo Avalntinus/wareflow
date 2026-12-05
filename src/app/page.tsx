@@ -38,6 +38,7 @@ import { InstallAppMenuItem } from "@/components/install-app";
 import { getDisplay, getDisplaySnapshot, subscribeDisplay } from "@/lib/display-store";
 import { ScanBarcodeModal } from "@/components/scan-barcode-modal";
 import { ActivityView } from "@/components/activity-view";
+import { PrintLabelsModal } from "@/components/print-labels-modal";
 import { DashboardView } from "@/components/dashboard-view";
 import { ProductsView } from "@/components/products-view";
 import { PurchasesView } from "@/components/purchases-view";
@@ -117,6 +118,8 @@ export default function Home() {
   const [stockAdjust, setStockAdjust] = useState<{ product: Product; mode: "in" | "adjust" } | null>(null);
   const [showScanner, setShowScanner] = useState(false);
   const [managingProduct, setManagingProduct] = useState<Product | null>(null);
+  const [showLabels, setShowLabels] = useState(false);
+  const [labelPreselect, setLabelPreselect] = useState<string | undefined>(undefined);
   const [newBarcode, setNewBarcode] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   useSyncExternalStore(subscribeDisplay, getDisplaySnapshot, () => "full:normal:photo");
@@ -372,6 +375,10 @@ export default function Home() {
           onAdd={() => setShowAdd(true)}
           onManage={setManagingProduct}
           onScan={() => setShowScanner(true)}
+          onPrintLabels={() => {
+            setLabelPreselect(undefined);
+            setShowLabels(true);
+          }}
           canManage={canManage}
         />
       );
@@ -794,6 +801,22 @@ export default function Home() {
             const product = managingProduct;
             setManagingProduct(null);
             void deleteProduct(product);
+          }}
+          onPrintLabel={() => {
+            const product = managingProduct;
+            setManagingProduct(null);
+            setLabelPreselect(product.id);
+            setShowLabels(true);
+          }}
+        />
+      )}
+      {showLabels && (
+        <PrintLabelsModal
+          products={products}
+          preselectedId={labelPreselect}
+          onClose={() => {
+            setShowLabels(false);
+            setLabelPreselect(undefined);
           }}
         />
       )}

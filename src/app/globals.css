@@ -797,3 +797,42 @@ html[data-display="simple"] .wd-stage {
   .wd-dock-label-full { display: none !important; }
   .wd-dock-label-short { display: block !important; }
 }
+
+/* Cetak label barcode: hanya lembar label yang tampil di kertas. */
+@media print {
+  @page {
+    size: A4;
+    margin: 8mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .label-sheet,
+  .label-sheet * {
+    visibility: visible;
+  }
+
+  .label-sheet {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    display: grid !important;
+    padding: 0;
+    margin: 0;
+  }
+
+  .label-card {
+    border-color: #c6ced2 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

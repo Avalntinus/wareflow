@@ -8,6 +8,7 @@ import { AiSettingsCard } from "@/components/ai-settings-card";
 import { InstallAppCard } from "@/components/install-app";
 import { DisplaySettingsCard } from "@/components/display-settings-card";
 import { MembersCard } from "@/components/members-card";
+import { LowStockAlertCard } from "@/components/low-stock-alert-card";
 
 export function SettingsView({
   account,
@@ -92,6 +93,7 @@ export function SettingsView({
         <div className="grid gap-5">
           {canManage && <AiSettingsCard notify={notify} />}
           {canManage && <MembersCard notify={notify} />}
+          {canManage && <LowStockAlertCard notify={notify} />}
 
           <section className="rounded-2xl border border-[#e6e9ed] bg-white p-5 md:p-6">
             <div className="flex items-center gap-2 text-sm font-bold">

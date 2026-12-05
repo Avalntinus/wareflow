@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, ArrowDownLeft, ChevronRight, PackagePlus, Pencil, Trash2, Warehouse } from "lucide-react";
+import { AlertTriangle, ArrowDownLeft, ChevronRight, PackagePlus, Pencil, Printer, Trash2, Warehouse } from "lucide-react";
 import { Location, Product, defaultLocationCode, formatNumber } from "@/lib/ui";
 import { Modal, Spinner } from "@/components/ui";
 
@@ -583,6 +583,7 @@ export function ManageProductModal({
   onMove,
   onEdit,
   onDelete,
+  onPrintLabel,
 }: {
   product: Product;
   canManage?: boolean;
@@ -592,11 +593,13 @@ export function ManageProductModal({
   onMove: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onPrintLabel: () => void;
 }) {
   const actions = [
     { icon: PackagePlus, title: "Tambah stok", detail: "Barang masuk atau pembelian", onClick: onAddStock },
     { icon: ArrowDownLeft, title: "Barang keluar", detail: "Terjual, rusak, atau hilang", onClick: onStockOut },
     { icon: Warehouse, title: "Pindahkan", detail: "Pindah rak atau gudang", onClick: onMove },
+    { icon: Printer, title: "Cetak label", detail: "Barcode untuk rak atau barang", onClick: onPrintLabel },
     ...(canManage
       ? [
           { icon: Pencil, title: "Edit barang", detail: "Nama, kategori, harga, barcode", onClick: onEdit },
