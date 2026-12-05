@@ -117,6 +117,7 @@ export async function DELETE(request: Request) {
     if (target.role === "OWNER") return NextResponse.json({ error: "Pemilik tidak bisa dihapus." }, { status: 400 });
     await db.user.update({ where: { id: target.id }, data: { workspaceId: null, role: "OWNER" } });
     await db.session.deleteMany({ where: { userId: target.id } });
+    await db.pushSubscription.deleteMany({ where: { userId: target.id, workspaceId: context.workspaceId } });
     await logAudit({
       workspaceId: context.workspaceId,
       userId: context.user.id,
