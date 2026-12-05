@@ -132,6 +132,7 @@ pemberitahuan saat offline. Data tetap membutuhkan koneksi.
 - Import Excel/CSV dengan laporan error dan ekspor CSV.
 - Multi-user: pemilik mengundang staf lewat email; staf hanya bisa stok/scan, bukan ubah barang/pengaturan.
 - Audit log aktivitas (barang, stok, pembelian, import, anggota, AI) untuk pemilik.
+- Laporan mutasi stok: filter tanggal, lokasi, jenis, cari barang, dan ekspor CSV.
 - Pengingat email stok menipis (sekali sehari lewat cron Vercel + Brevo).
 - Cetak label barcode/SKU ke kertas A4 (2 atau 3 kolom).
 - Scan barcode/QR lewat kamera: cari barang, tambah/kurangi stok, atau daftarkan barang baru.

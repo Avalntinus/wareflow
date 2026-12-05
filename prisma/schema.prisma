@@ -188,6 +188,7 @@ model StockMovement {
   referenceType String?
   referenceId   String?
   reason        String?
+  userId        String?
   createdAt     DateTime @default(now())
   product       Product  @relation(fields: [productId], references: [id])
   location      Location @relation("MovementTo", fields: [locationId], references: [id])

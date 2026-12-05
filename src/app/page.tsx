@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BarChart3,
   Bell,
   Boxes,
   Camera,
@@ -38,6 +39,7 @@ import { InstallAppMenuItem } from "@/components/install-app";
 import { getDisplay, getDisplaySnapshot, subscribeDisplay } from "@/lib/display-store";
 import { ScanBarcodeModal } from "@/components/scan-barcode-modal";
 import { ActivityView } from "@/components/activity-view";
+import { ReportsView } from "@/components/reports-view";
 import { PrintLabelsModal } from "@/components/print-labels-modal";
 import { DashboardView } from "@/components/dashboard-view";
 import { ProductsView } from "@/components/products-view";
@@ -60,6 +62,7 @@ type PageKey =
   | "stock-count"
   | "scan-nota"
   | "aktivitas"
+  | "laporan"
   | "pengaturan"
   | "bantuan";
 
@@ -75,6 +78,7 @@ const mainNav: { key: PageKey; label: string; short: string; icon: typeof Layout
 
 const otherNav: { key: PageKey; label: string; short: string; icon: typeof Settings }[] = [
   { key: "aktivitas", label: "Aktivitas", short: "Aktivitas", icon: History },
+  { key: "laporan", label: "Laporan", short: "Laporan", icon: BarChart3 },
   { key: "pengaturan", label: "Pengaturan", short: "Akun", icon: Settings },
   { key: "bantuan", label: "Bantuan", short: "Bantuan", icon: CircleHelp },
 ];
@@ -90,6 +94,7 @@ const titles: Record<PageKey, string> = {
   "stock-count": "Hitung Stok",
   "scan-nota": "Scan Nota",
   aktivitas: "Aktivitas",
+  laporan: "Laporan",
   pengaturan: "Pengaturan",
   bantuan: "Bantuan",
 };
@@ -133,10 +138,12 @@ export default function Home() {
       hidden.add("stock-count");
       hidden.add("scan-nota");
       hidden.add("aktivitas");
+      hidden.add("laporan");
     }
     if (!canManage) {
       hidden.add("import");
       hidden.add("aktivitas");
+      hidden.add("laporan");
     }
     return hidden;
   }, [simpleMode, canManage]);
@@ -427,6 +434,7 @@ export default function Home() {
     }
 
     if (active === "aktivitas" && canManage) return <ActivityView />;
+    if (active === "laporan" && canManage) return <ReportsView locations={locations} />;
 
     if (active === "pengaturan" && account) {
       return (

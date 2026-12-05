@@ -416,7 +416,11 @@ export class AssistantActionError extends Error {
 
 export type AssistantActionResult = { message: string; productId?: string };
 
-export async function executeAssistantAction(workspaceId: string, action: AssistantAction): Promise<AssistantActionResult> {
+export async function executeAssistantAction(
+  workspaceId: string,
+  action: AssistantAction,
+  userId?: string,
+): Promise<AssistantActionResult> {
   const args = action.args;
 
   if (action.intent === "recategorize") {
@@ -479,7 +483,7 @@ export async function executeAssistantAction(workspaceId: string, action: Assist
       if (stock > 0) {
         await tx.stockLevel.create({ data: { productId: product.id, locationId: location.id, quantity: stock } });
         await tx.stockMovement.create({
-          data: { productId: product.id, locationId: location.id, type: "SALDO_AWAL", quantity: stock, reason: "Ditambahkan lewat asisten" },
+          data: { productId: product.id, locationId: location.id, type: "SALDO_AWAL", quantity: stock, reason: "Ditambahkan lewat asisten", userId },
         });
       }
       return product;
@@ -570,6 +574,7 @@ export async function executeAssistantAction(workspaceId: string, action: Assist
           type: "KELUAR",
           quantity,
           reason: String(args.reason ?? "Barang keluar").slice(0, 120),
+          userId,
         },
       }),
     ]);
@@ -608,6 +613,7 @@ export async function executeAssistantAction(workspaceId: string, action: Assist
         quantity,
         referenceType: "PURCHASE",
         referenceId: purchase.id,
+        userId,
       },
     });
   });

@@ -131,7 +131,7 @@ export async function POST(request: Request) {
     if (quantity > 0) {
       await db.$transaction([
         db.stockLevel.upsert({ where: { productId_locationId: { productId: product.id, locationId: location.id } }, update: { quantity: { increment: quantity } }, create: { productId: product.id, locationId: location.id, quantity } }),
-        db.stockMovement.create({ data: { productId: product.id, locationId: location.id, type: "SALDO_AWAL", quantity, referenceType: "IMPORT", referenceId: file.name } }),
+        db.stockMovement.create({ data: { productId: product.id, locationId: location.id, type: "SALDO_AWAL", quantity, referenceType: "IMPORT", referenceId: file.name, userId: context.user.id } }),
       ]);
     }
     successRows += 1;

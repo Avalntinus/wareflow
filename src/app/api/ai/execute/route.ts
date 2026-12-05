@@ -25,12 +25,16 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await executeAssistantAction(context.workspaceId, {
-      intent: parsed.data.intent,
-      args: parsed.data.args,
-      summary: "",
-      details: [],
-    });
+    const result = await executeAssistantAction(
+      context.workspaceId,
+      {
+        intent: parsed.data.intent,
+        args: parsed.data.args,
+        summary: "",
+        details: [],
+      },
+      context.user.id,
+    );
     await db.aiUsageLog.create({
       data: { workspaceId: context.workspaceId, feature: "AKSI_AI", status: "BERHASIL" },
     });

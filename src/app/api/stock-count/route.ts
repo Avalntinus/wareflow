@@ -28,7 +28,7 @@ export async function POST(request: Request) {
       await tx.stockCountItem.create({ data: { stockCountId: created.id, productId: item.productId, locationId: location.id, systemQty, countedQty: item.countedQty, difference } });
       if (difference !== 0) {
         await tx.stockLevel.upsert({ where: { productId_locationId: { productId: item.productId, locationId: location.id } }, update: { quantity: item.countedQty }, create: { productId: item.productId, locationId: location.id, quantity: item.countedQty } });
-        await tx.stockMovement.create({ data: { productId: item.productId, locationId: location.id, type: "KOREKSI", quantity: Math.abs(difference), reason: `Stock Count ${created.id}` } });
+        await tx.stockMovement.create({ data: { productId: item.productId, locationId: location.id, type: "KOREKSI", quantity: difference, reason: `Hitung stok ${created.id}`, userId: context.user.id } });
       }
     }
     return created;

@@ -28,13 +28,13 @@ export async function POST(request: Request) {
     const source = await tx.stockLevel.findUnique({ where: { productId_locationId: { productId: input.productId, locationId: from.id } } });
     if (!source || source.quantity < input.quantity) throw new Error("Stok di lokasi asal tidak mencukupi.");
     await tx.stockLevel.update({ where: { id: source.id }, data: { quantity: { decrement: input.quantity } } });
-    await tx.stockMovement.create({ data: { productId: input.productId, locationId: from.id, type: input.type === "KELUAR" ? "KELUAR" : "PINDAH_KELUAR", quantity: input.quantity, reason: input.reason } });
+    await tx.stockMovement.create({ data: { productId: input.productId, locationId: from.id, type: input.type === "KELUAR" ? "KELUAR" : "PINDAH_KELUAR", quantity: input.quantity, reason: input.reason, userId: context.user.id } });
     if (input.type === "PINDAH") {
       if (!input.destinationCode) throw new Error("Lokasi tujuan wajib dipilih.");
       const destination = await tx.location.findFirst({ where: { workspaceId: context.workspaceId, code: input.destinationCode } });
       if (!destination) throw new Error("Lokasi tujuan tidak ditemukan.");
       await tx.stockLevel.upsert({ where: { productId_locationId: { productId: input.productId, locationId: destination.id } }, update: { quantity: { increment: input.quantity } }, create: { productId: input.productId, locationId: destination.id, quantity: input.quantity } });
-      await tx.stockMovement.create({ data: { productId: input.productId, locationId: destination.id, fromLocationId: from.id, type: "PINDAH_MASUK", quantity: input.quantity, reason: input.reason } });
+      await tx.stockMovement.create({ data: { productId: input.productId, locationId: destination.id, fromLocationId: from.id, type: "PINDAH_MASUK", quantity: input.quantity, reason: input.reason, userId: context.user.id } });
     }
     return {
       ok: true,

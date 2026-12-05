@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     });
     if (input.stock > 0) {
       await tx.stockLevel.create({ data: { productId: created.id, locationId: location.id, quantity: input.stock } });
-      await tx.stockMovement.create({ data: { productId: created.id, locationId: location.id, type: "SALDO_AWAL", quantity: input.stock, reason: "Saldo awal" } });
+      await tx.stockMovement.create({ data: { productId: created.id, locationId: location.id, type: "SALDO_AWAL", quantity: input.stock, reason: "Saldo awal", userId: context.user.id } });
     }
     return created;
   });
