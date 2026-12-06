@@ -2,7 +2,7 @@
 
 import { Plus, ReceiptText, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Location, Product, PurchaseRecord, defaultLocationCode, formatRupiah } from "@/lib/ui";
+import { Location, Product, PurchaseDraftItem, PurchaseRecord, defaultLocationCode, formatRupiah } from "@/lib/ui";
 import { EmptyState, Modal, PageHeading, Spinner } from "@/components/ui";
 
 type DraftItem = {
@@ -29,14 +29,18 @@ export function PurchasesView({
   locations,
   onSaved,
   notify,
+  initialDraft,
+  onDraftUsed,
 }: {
   purchases: PurchaseRecord[];
   products: Product[];
   locations: Location[];
   onSaved: () => Promise<void>;
   notify: (kind: "success" | "error", message: string) => void;
+  initialDraft?: PurchaseDraftItem[];
+  onDraftUsed?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(initialDraft?.length));
 
   return (
     <>
@@ -114,7 +118,11 @@ export function PurchasesView({
         <PurchaseModal
           products={products}
           locations={locations}
-          onClose={() => setOpen(false)}
+          initialItems={initialDraft}
+          onClose={() => {
+            setOpen(false);
+            onDraftUsed?.();
+          }}
           onSaved={onSaved}
           notify={notify}
         />
@@ -126,12 +134,14 @@ export function PurchasesView({
 function PurchaseModal({
   products,
   locations,
+  initialItems,
   onClose,
   onSaved,
   notify,
 }: {
   products: Product[];
   locations: Location[];
+  initialItems?: PurchaseDraftItem[];
   onClose: () => void;
   onSaved: () => Promise<void>;
   notify: (kind: "success" | "error", message: string) => void;
@@ -139,7 +149,17 @@ function PurchaseModal({
   const [supplier, setSupplier] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
-  const [items, setItems] = useState<DraftItem[]>([newItem(locations)]);
+  const [items, setItems] = useState<DraftItem[]>(() =>
+    initialItems?.length
+      ? initialItems.map((item) => ({
+          key: crypto.randomUUID(),
+          productId: item.productId,
+          locationCode: defaultLocationCode(locations),
+          quantity: item.quantity,
+          unitCost: item.unitCost,
+        }))
+      : [newItem(locations)],
+  );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 

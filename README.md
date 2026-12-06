@@ -157,6 +157,8 @@ pemberitahuan saat offline. Data tetap membutuhkan koneksi.
 - Import Excel/CSV dengan laporan error dan ekspor CSV.
 - Multi-user: pemilik mengundang staf lewat email; staf hanya bisa stok/scan, bukan ubah barang/pengaturan.
 - Audit log aktivitas (barang, stok, pembelian, import, anggota, AI) untuk pemilik.
+- Daftar belanja otomatis dari stok menipis, lengkap dengan saran jumlah dan estimasi modal,
+  lalu langsung membuat pembelian.
 - Laporan mutasi stok: filter tanggal, lokasi, jenis, cari barang, dan ekspor CSV.
 - Pengingat email stok menipis (sekali sehari lewat cron Vercel + Brevo).
 - Notifikasi push ke HP saat stok menyentuh batas minimum (Web Push/VAPID).

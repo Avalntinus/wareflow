@@ -21,6 +21,12 @@ export type Product = {
   locations: StockLocation[];
 };
 
+export type PurchaseDraftItem = {
+  productId: string;
+  quantity: number;
+  unitCost: number;
+};
+
 export type Location = {
   id: string;
   code: string;

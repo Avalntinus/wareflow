@@ -17,6 +17,7 @@ import {
   PackagePlus,
   Search,
   Settings,
+  ShoppingCart,
   Sparkles,
   Sun,
   Warehouse,
@@ -29,6 +30,7 @@ import {
   DashboardSummary,
   Location,
   Product,
+  PurchaseDraftItem,
   PurchaseRecord,
   formatLongDate,
   initials,
@@ -41,6 +43,7 @@ import { ScanBarcodeModal } from "@/components/scan-barcode-modal";
 import { ActivityView } from "@/components/activity-view";
 import { ReportsView } from "@/components/reports-view";
 import { PrintLabelsModal } from "@/components/print-labels-modal";
+import { ShoppingListView } from "@/components/shopping-list-view";
 import { DashboardView } from "@/components/dashboard-view";
 import { ProductsView } from "@/components/products-view";
 import { PurchasesView } from "@/components/purchases-view";
@@ -57,6 +60,7 @@ type PageKey =
   | "ringkasan"
   | "barang"
   | "pembelian"
+  | "belanja"
   | "lokasi"
   | "import"
   | "stock-count"
@@ -70,6 +74,7 @@ const mainNav: { key: PageKey; label: string; short: string; icon: typeof Layout
   { key: "ringkasan", label: "Ringkasan", short: "Ringkasan", icon: LayoutDashboard },
   { key: "barang", label: "Barang", short: "Barang", icon: Boxes },
   { key: "pembelian", label: "Pembelian", short: "Beli", icon: PackagePlus },
+  { key: "belanja", label: "Daftar belanja", short: "Belanja", icon: ShoppingCart },
   { key: "lokasi", label: "Lokasi", short: "Lokasi", icon: Warehouse },
   { key: "import", label: "Impor Barang", short: "Impor", icon: FileSpreadsheet },
   { key: "stock-count", label: "Hitung Stok", short: "Hitung", icon: ClipboardCheck },
@@ -89,6 +94,7 @@ const titles: Record<PageKey, string> = {
   ringkasan: "Ringkasan",
   barang: "Barang",
   pembelian: "Pembelian",
+  belanja: "Daftar belanja",
   lokasi: "Lokasi",
   import: "Impor Barang",
   "stock-count": "Hitung Stok",
@@ -124,6 +130,7 @@ export default function Home() {
   const [showScanner, setShowScanner] = useState(false);
   const [managingProduct, setManagingProduct] = useState<Product | null>(null);
   const [showLabels, setShowLabels] = useState(false);
+  const [purchaseDraft, setPurchaseDraft] = useState<PurchaseDraftItem[] | null>(null);
   const [labelPreselect, setLabelPreselect] = useState<string | undefined>(undefined);
   const [newBarcode, setNewBarcode] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -139,11 +146,13 @@ export default function Home() {
       hidden.add("scan-nota");
       hidden.add("aktivitas");
       hidden.add("laporan");
+      hidden.add("belanja");
     }
     if (!canManage) {
       hidden.add("import");
       hidden.add("aktivitas");
       hidden.add("laporan");
+      hidden.add("belanja");
     }
     return hidden;
   }, [simpleMode, canManage]);
@@ -399,6 +408,20 @@ export default function Home() {
           locations={locations}
           onSaved={loadData}
           notify={notify}
+          initialDraft={purchaseDraft ?? undefined}
+          onDraftUsed={() => setPurchaseDraft(null)}
+        />
+      );
+    }
+
+    if (active === "belanja" && canManage) {
+      return (
+        <ShoppingListView
+          notify={notify}
+          onPurchase={(items) => {
+            setPurchaseDraft(items);
+            setActive("pembelian");
+          }}
         />
       );
     }
