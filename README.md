@@ -159,7 +159,8 @@ pemberitahuan saat offline. Data tetap membutuhkan koneksi.
 - Audit log aktivitas (barang, stok, pembelian, import, anggota, AI) untuk pemilik.
 - Daftar belanja otomatis dari stok menipis, lengkap dengan saran jumlah dan estimasi modal,
   lalu langsung membuat pembelian.
-- Laporan mutasi stok: filter tanggal, lokasi, jenis, cari barang, dan ekspor CSV.
+- Laporan mutasi stok: tampilan semua mutasi dan ringkasan per barang, filter tanggal,
+  lokasi, jenis, cari barang, serta ekspor CSV.
 - Pengingat email stok menipis (sekali sehari lewat cron Vercel + Brevo).
 - Notifikasi push ke HP saat stok menyentuh batas minimum (Web Push/VAPID).
 - Cetak label barcode/SKU ke kertas A4 (2 atau 3 kolom).

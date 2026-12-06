@@ -103,3 +103,87 @@ export async function getMovementReport(filter: MovementFilter) {
     })),
   };
 }
+
+export type ProductMovementSummary = {
+  id: string;
+  name: string;
+  sku: string | null;
+  unit: string;
+  stock: number;
+  masuk: number;
+  keluar: number;
+  pindah: number;
+  koreksi: number;
+  net: number;
+  count: number;
+};
+
+export async function getProductMovementReport(filter: MovementFilter) {
+  const where = buildWhere(filter);
+
+  const grouped = await db.stockMovement.groupBy({
+    by: ["productId", "type"],
+    where,
+    _sum: { quantity: true },
+    _count: { _all: true },
+  });
+
+  const aggregates = new Map<string, Omit<ProductMovementSummary, "id" | "name" | "sku" | "unit" | "stock">>();
+  for (const row of grouped) {
+    const entry =
+      aggregates.get(row.productId) ?? { masuk: 0, keluar: 0, pindah: 0, koreksi: 0, net: 0, count: 0 };
+    const quantity = row._sum.quantity ?? 0;
+    if (row.type === "MASUK" || row.type === "SALDO_AWAL") entry.masuk += quantity;
+    else if (row.type === "KELUAR") entry.keluar += quantity;
+    else if (row.type === "PINDAH_MASUK") entry.pindah += quantity;
+    else if (row.type === "KOREKSI") entry.koreksi += quantity;
+    entry.count += row._count._all;
+    aggregates.set(row.productId, entry);
+  }
+
+  const ids = [...aggregates.keys()];
+  if (ids.length === 0) {
+    return { items: [] as ProductMovementSummary[], totals: { products: 0, masuk: 0, keluar: 0, net: 0 } };
+  }
+
+  const products = await db.product.findMany({
+    where: { id: { in: ids }, workspaceId: filter.workspaceId },
+    select: {
+      id: true,
+      name: true,
+      sku: true,
+      unit: true,
+      stockLevels: { select: { quantity: true } },
+    },
+  });
+
+  const items: ProductMovementSummary[] = products.map((product) => {
+    const aggregate = aggregates.get(product.id)!;
+    const stock = product.stockLevels.reduce((sum, level) => sum + level.quantity, 0);
+    return {
+      id: product.id,
+      name: product.name,
+      sku: product.sku,
+      unit: product.unit,
+      stock,
+      masuk: aggregate.masuk,
+      keluar: aggregate.keluar,
+      pindah: aggregate.pindah,
+      koreksi: aggregate.koreksi,
+      net: aggregate.masuk - aggregate.keluar + aggregate.koreksi,
+      count: aggregate.count,
+    };
+  });
+
+  items.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+  return {
+    items,
+    totals: {
+      products: items.length,
+      masuk: items.reduce((sum, item) => sum + item.masuk, 0),
+      keluar: items.reduce((sum, item) => sum + item.keluar, 0),
+      net: items.reduce((sum, item) => sum + item.net, 0),
+    },
+  };
+}

@@ -76,8 +76,10 @@ export async function GET(request: Request) {
   const csv = rows
     .map((cells) =>
       cells
-        .map((cell) => {
-          const text = /^[=+\-@\t\r]/.test(cell) ? `'${cell}` : cell;
+        .map((cell, index) => {
+          // Kolom 4 adalah jumlah (angka); kolom lain teks bebas.
+          const guard = index !== 4 && /^[=+\-@\t\r]/.test(cell);
+          const text = guard ? `'${cell}` : cell;
           return `"${text.replaceAll('"', '""')}"`;
         })
         .join(","),
