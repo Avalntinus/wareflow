@@ -6,18 +6,31 @@ Web dashboard untuk mengelola stok dan operasional inventaris.
 
 ## Menjalankan aplikasi
 
+Butuh **Node.js 20+** dan **Docker** (untuk database lokal).
+
 ```bash
+git clone https://github.com/Avalntinus/wareflow.git
+cd wareflow
 npm install
-npm run db:generate
-npm run db:seed
+docker compose up -d          # database Postgres di localhost:5432
+cp .env.example .env          # lalu sesuaikan bila perlu
+npm run db:push               # buat tabel dari schema Prisma
+npm run db:seed               # akun owner + lokasi + barang contoh
 npm run dev
 ```
 
-Buka `http://localhost:3000`.
+Buka `http://localhost:3000`, lalu masuk dengan `OWNER_EMAIL` / `OWNER_PASSWORD`
+dari `.env` (nilai contoh di `.env.example`: `owner@example.com` /
+`change-this-password`). Jika kosong saat development, seed memakai
+`owner@wareflow.local` / `wareflow-demo`.
 
-Akun owner dibuat dari `OWNER_EMAIL` dan `OWNER_PASSWORD` di `.env` (lihat `.env.example`).
-Jika keduanya kosong saat development, seed memakai `owner@wareflow.local` / `wareflow-demo`.
-Jangan pernah memakai nilai default itu di production.
+Di lokal, kode OTP pendaftaran ditampilkan langsung di halaman login karena
+`OTP_DEV_ECHO=true` di `.env.example`. Di production variabel itu harus `false`.
+
+Untuk tim atau tugas kelompok, baca **[docs/TEAM.md](docs/TEAM.md)**.
+
+Jangan pernah memakai password default itu di production, dan jangan commit `.env`
+(berisi koneksi database, kunci email, dan kunci AI).
 
 ## Konfigurasi email OTP
 

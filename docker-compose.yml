@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: wareflow-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wareflow
+      POSTGRES_PASSWORD: wareflow
+      POSTGRES_DB: wareflow
+    ports:
+      - "${WAREFLOW_DB_PORT:-5432}:5432"
+    volumes:
+      - wareflow-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wareflow -d wareflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  wareflow-db-data:
