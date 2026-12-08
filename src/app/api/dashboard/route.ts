@@ -8,7 +8,7 @@ export async function GET() {
 
   const products = await db.product.findMany({
     where: { workspaceId: context.workspaceId, archivedAt: null },
-    include: { stockLevels: true, purchaseItems: true, category: true },
+    include: { stockLevels: true, purchaseItems: { where: { purchase: { cancelledAt: null } } }, category: true },
     orderBy: { name: "asc" },
   });
 

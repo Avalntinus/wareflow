@@ -20,6 +20,7 @@ import {
   ShoppingCart,
   Sparkles,
   Sun,
+  Truck,
   Warehouse,
   X,
 } from "lucide-react";
@@ -44,6 +45,7 @@ import { ActivityView } from "@/components/activity-view";
 import { ReportsView } from "@/components/reports-view";
 import { PrintLabelsModal } from "@/components/print-labels-modal";
 import { ShoppingListView } from "@/components/shopping-list-view";
+import { SuppliersView } from "@/components/suppliers-view";
 import { DashboardView } from "@/components/dashboard-view";
 import { ProductsView } from "@/components/products-view";
 import { PurchasesView } from "@/components/purchases-view";
@@ -67,6 +69,7 @@ type PageKey =
   | "scan-nota"
   | "aktivitas"
   | "laporan"
+  | "pemasok"
   | "pengaturan"
   | "bantuan";
 
@@ -84,6 +87,7 @@ const mainNav: { key: PageKey; label: string; short: string; icon: typeof Layout
 const otherNav: { key: PageKey; label: string; short: string; icon: typeof Settings }[] = [
   { key: "aktivitas", label: "Aktivitas", short: "Aktivitas", icon: History },
   { key: "laporan", label: "Laporan", short: "Laporan", icon: BarChart3 },
+  { key: "pemasok", label: "Pemasok", short: "Pemasok", icon: Truck },
   { key: "pengaturan", label: "Pengaturan", short: "Akun", icon: Settings },
   { key: "bantuan", label: "Bantuan", short: "Bantuan", icon: CircleHelp },
 ];
@@ -101,6 +105,7 @@ const titles: Record<PageKey, string> = {
   "scan-nota": "Scan Nota",
   aktivitas: "Aktivitas",
   laporan: "Laporan",
+  pemasok: "Pemasok",
   pengaturan: "Pengaturan",
   bantuan: "Bantuan",
 };
@@ -147,12 +152,14 @@ export default function Home() {
       hidden.add("aktivitas");
       hidden.add("laporan");
       hidden.add("belanja");
+      hidden.add("pemasok");
     }
     if (!canManage) {
       hidden.add("import");
       hidden.add("aktivitas");
       hidden.add("laporan");
       hidden.add("belanja");
+      hidden.add("pemasok");
     }
     return hidden;
   }, [simpleMode, canManage]);
@@ -408,6 +415,7 @@ export default function Home() {
           locations={locations}
           onSaved={loadData}
           notify={notify}
+          canManage={canManage}
           initialDraft={purchaseDraft ?? undefined}
           onDraftUsed={() => setPurchaseDraft(null)}
         />
@@ -458,6 +466,7 @@ export default function Home() {
 
     if (active === "aktivitas" && canManage) return <ActivityView />;
     if (active === "laporan" && canManage) return <ReportsView locations={locations} />;
+    if (active === "pemasok" && canManage) return <SuppliersView notify={notify} />;
 
     if (active === "pengaturan" && account) {
       return (

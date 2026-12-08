@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { logAudit } from "@/lib/audit";
+import { canManage, logAudit } from "@/lib/audit";
 import { checkLowStockPush } from "@/lib/low-stock-push";
 
 const itemSchema = z.object({
@@ -33,7 +33,15 @@ export async function POST(request: Request) {
   const input = parsed.data;
   const totalCost = input.items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
   const purchase = await db.$transaction(async (tx) => {
-    const supplier = input.supplier ? await tx.supplier.findFirst({ where: { workspaceId: context.workspaceId, name: input.supplier } }) ?? await tx.supplier.create({ data: { workspaceId: context.workspaceId, name: input.supplier } }) : null;
+    let supplier = input.supplier
+      ? await tx.supplier.findFirst({ where: { workspaceId: context.workspaceId, name: input.supplier } })
+      : null;
+    if (supplier?.archivedAt) {
+      supplier = await tx.supplier.update({ where: { id: supplier.id }, data: { archivedAt: null } });
+    }
+    if (!supplier && input.supplier) {
+      supplier = await tx.supplier.create({ data: { workspaceId: context.workspaceId, name: input.supplier } });
+    }
     const created = await tx.purchase.create({ data: { workspaceId: context.workspaceId, purchaseDate: input.purchaseDate, invoiceNo: input.invoiceNo, notes: input.notes, totalCost, supplierId: supplier?.id } });
     for (const item of input.items) {
       const location = await tx.location.findFirst({ where: { workspaceId: context.workspaceId, code: item.locationCode } });
@@ -57,4 +65,80 @@ export async function POST(request: Request) {
   });
   await Promise.all(input.items.map((item) => checkLowStockPush(item.productId).catch(() => undefined)));
   return NextResponse.json(purchase, { status: 201 });
+}
+
+const cancelSchema = z.object({ id: z.string().min(1) });
+
+export async function PATCH(request: Request) {
+  const context = await getCurrentWorkspace();
+  if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+  if (!canManage(context.user.role)) return NextResponse.json({ error: "Hanya pemilik yang bisa membatalkan pembelian." }, { status: 403 });
+
+  const parsed = cancelSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Pembelian tidak dikenal." }, { status: 400 });
+
+  const purchase = await db.purchase.findFirst({
+    where: { id: parsed.data.id, workspaceId: context.workspaceId },
+    include: {
+      items: {
+        include: {
+          product: { select: { name: true, unit: true } },
+          location: { select: { name: true } },
+        },
+      },
+    },
+  });
+  if (!purchase) return NextResponse.json({ error: "Pembelian tidak ditemukan." }, { status: 404 });
+  if (purchase.cancelledAt) return NextResponse.json({ error: "Pembelian ini sudah dibatalkan." }, { status: 400 });
+
+  try {
+    await db.$transaction(async (tx) => {
+      const claimed = await tx.purchase.updateMany({
+        where: { id: purchase.id, cancelledAt: null },
+        data: { cancelledAt: new Date() },
+      });
+      if (claimed.count === 0) throw new Error("Pembelian ini sudah dibatalkan.");
+
+      for (const item of purchase.items) {
+        const level = await tx.stockLevel.findUnique({
+          where: { productId_locationId: { productId: item.productId, locationId: item.locationId } },
+        });
+        const available = level?.quantity ?? 0;
+        if (!level || available < item.quantity) {
+          throw new Error(
+            `Stok ${item.product.name} di ${item.location.name} tinggal ${available} ${item.product.unit}. Sesuaikan stok dulu sebelum membatalkan.`,
+          );
+        }
+        await tx.stockLevel.update({ where: { id: level.id }, data: { quantity: { decrement: item.quantity } } });
+        await tx.stockMovement.create({
+          data: {
+            productId: item.productId,
+            locationId: item.locationId,
+            type: "KOREKSI",
+            quantity: -item.quantity,
+            reason: `Pembatalan pembelian ${purchase.invoiceNo ?? purchase.id}`,
+            referenceType: "PURCHASE_CANCEL",
+            referenceId: purchase.id,
+            userId: context.user.id,
+          },
+        });
+      }
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Pembelian gagal dibatalkan." },
+      { status: 400 },
+    );
+  }
+
+  await logAudit({
+    workspaceId: context.workspaceId,
+    userId: context.user.id,
+    action: "PURCHASE_CANCEL",
+    entity: "purchase",
+    entityId: purchase.id,
+    detail: `Membatalkan pembelian ${purchase.invoiceNo ? `nota ${purchase.invoiceNo}` : purchase.id} (${purchase.items.length} jenis barang, total Rp${purchase.totalCost.toLocaleString("id-ID")}). Stok dikurangi kembali.`,
+  });
+
+  return NextResponse.json({ success: true });
 }

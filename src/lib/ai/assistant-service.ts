@@ -51,7 +51,7 @@ async function loadProducts(workspaceId: string): Promise<ProductRow[]> {
     where: { workspaceId, archivedAt: null },
     include: {
       stockLevels: { include: { location: true } },
-      purchaseItems: { select: { quantity: true, unitCost: true } },
+      purchaseItems: { where: { purchase: { cancelledAt: null } }, select: { quantity: true, unitCost: true } },
       category: true,
     },
     orderBy: { name: "asc" },

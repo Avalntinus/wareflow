@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     include: {
       category: true,
       stockLevels: { include: { location: true } },
-      purchaseItems: { select: { quantity: true, unitCost: true } },
+      purchaseItems: { where: { purchase: { cancelledAt: null } }, select: { quantity: true, unitCost: true } },
     },
     orderBy: { updatedAt: "desc" },
   });

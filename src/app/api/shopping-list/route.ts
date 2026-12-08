@@ -19,7 +19,7 @@ export async function GET() {
       cost: true,
       category: { select: { name: true } },
       stockLevels: { select: { quantity: true } },
-      purchaseItems: { select: { quantity: true, unitCost: true } },
+      purchaseItems: { where: { purchase: { cancelledAt: null } }, select: { quantity: true, unitCost: true } },
     },
     orderBy: { name: "asc" },
   });

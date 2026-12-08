@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, ReceiptText, Trash2 } from "lucide-react";
+import { Ban, Plus, ReceiptText, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Location, Product, PurchaseDraftItem, PurchaseRecord, defaultLocationCode, formatRupiah } from "@/lib/ui";
 import { EmptyState, Modal, PageHeading, Spinner } from "@/components/ui";
@@ -29,6 +29,7 @@ export function PurchasesView({
   locations,
   onSaved,
   notify,
+  canManage = true,
   initialDraft,
   onDraftUsed,
 }: {
@@ -37,10 +38,31 @@ export function PurchasesView({
   locations: Location[];
   onSaved: () => Promise<void>;
   notify: (kind: "success" | "error", message: string) => void;
+  canManage?: boolean;
   initialDraft?: PurchaseDraftItem[];
   onDraftUsed?: () => void;
 }) {
   const [open, setOpen] = useState(Boolean(initialDraft?.length));
+  const [cancelling, setCancelling] = useState("");
+
+  async function cancelPurchase(purchase: PurchaseRecord) {
+    const message = `Batalkan pembelian ${purchase.date} dari ${purchase.supplier}? Stok barang yang sudah masuk akan dikurangi kembali.`;
+    if (!window.confirm(message)) return;
+    setCancelling(purchase.id);
+    const response = await fetch("/api/purchases", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: purchase.id }),
+    });
+    const body = await response.json().catch(() => null);
+    setCancelling("");
+    if (!response.ok) {
+      notify("error", body?.error ?? "Pembelian gagal dibatalkan.");
+      return;
+    }
+    await onSaved();
+    notify("success", "Pembelian dibatalkan dan stok sudah dikurangi kembali.");
+  }
 
   return (
     <>
@@ -82,6 +104,7 @@ export function PurchasesView({
                   <th className="pb-3 font-semibold">Barang</th>
                   <th className="pb-3 text-right font-semibold">Total</th>
                   <th className="pb-3 text-right font-semibold">Status</th>
+                  {canManage && <th className="w-24 pb-3" />}
                 </tr>
               </thead>
               <tbody>
@@ -106,6 +129,20 @@ export function PurchasesView({
                         {purchase.status}
                       </span>
                     </td>
+                    {canManage && (
+                      <td className="py-4 text-right">
+                        {purchase.status !== "Dibatalkan" && (
+                          <button
+                            type="button"
+                            onClick={() => void cancelPurchase(purchase)}
+                            disabled={cancelling === purchase.id}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#f0d6d1] px-2 py-1.5 text-[10px] font-semibold text-[#c96c5e] hover:bg-[#fff5f3] disabled:opacity-40"
+                          >
+                            {cancelling === purchase.id ? <Spinner /> : <Ban size={12} />} Batalkan
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

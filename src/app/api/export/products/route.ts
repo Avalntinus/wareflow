@@ -12,7 +12,7 @@ export async function GET() {
     include: {
       category: true,
       stockLevels: { include: { location: true } },
-      purchaseItems: { select: { quantity: true, unitCost: true } },
+      purchaseItems: { where: { purchase: { cancelledAt: null } }, select: { quantity: true, unitCost: true } },
     },
     orderBy: { name: "asc" },
   });
