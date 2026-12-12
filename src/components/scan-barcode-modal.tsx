@@ -203,16 +203,19 @@ export function ScanBarcodeModal({
           <div className="rounded-2xl border border-[#f0d6d1] bg-[#fff8f6] p-4">
             <p className="text-sm font-bold text-[#a45b4f]">Barcode belum terdaftar</p>
             <p className="mt-1 text-[11px] leading-5 text-[#8a6a5f]">
-              Kode <b>{detected}</b> belum dipakai barang mana pun. Tambahkan barang baru dengan barcode ini.
+              Kode <b>{detected}</b> belum dipakai barang mana pun.{" "}
+              {canManage ? "Tambahkan barang baru dengan barcode ini." : "Minta pemilik mendaftarkan barang ini terlebih dahulu."}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => onCreate(detected)}
-                className="flex items-center gap-1.5 rounded-xl bg-[#1f8f80] px-3 py-2 text-[10px] font-semibold text-white"
-              >
-                <PackagePlus size={14} /> Tambah barang
-              </button>
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => onCreate(detected)}
+                  className="flex items-center gap-1.5 rounded-xl bg-[#1f8f80] px-3 py-2 text-[10px] font-semibold text-white"
+                >
+                  <PackagePlus size={14} /> Tambah barang
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void startCamera()}

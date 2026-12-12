@@ -7,7 +7,7 @@ import { consumeRateLimit, requestIp, tooManyRequests } from "@/lib/rate-limit";
 import { otpErrorResponse } from "@/lib/otp-response";
 
 const schema = z.object({
-  name: z.string().trim().min(2),
+  name: z.string().trim().min(2).max(80),
   email: z.string().trim().email(),
   password: z.string().min(8),
 });

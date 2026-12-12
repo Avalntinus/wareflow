@@ -6,6 +6,7 @@ import { Product, formatRupiah } from "@/lib/ui";
 type ProductTableProps = {
   products: Product[];
   onManage?: (product: Product) => void;
+  canViewCost?: boolean;
 };
 
 function statusClasses(status: Product["status"]) {
@@ -39,7 +40,7 @@ function ManageButton({ product, onManage }: Omit<ProductTableProps, "products">
   );
 }
 
-export function ProductTable({ products, onManage }: ProductTableProps) {
+export function ProductTable({ products, onManage, canViewCost = true }: ProductTableProps) {
   return (
     <>
       <div className="hidden overflow-x-auto md:block">
@@ -50,7 +51,7 @@ export function ProductTable({ products, onManage }: ProductTableProps) {
               <th className="pb-3 font-semibold">Kategori</th>
               <th className="pb-3 font-semibold">Stok</th>
               <th className="pb-3 font-semibold">Lokasi</th>
-              <th className="pb-3 text-right font-semibold">Harga modal</th>
+              {canViewCost && <th className="pb-3 text-right font-semibold">Harga modal</th>}
               {onManage && <th className="pb-3 text-right font-semibold">Aksi</th>}
             </tr>
           </thead>
@@ -89,9 +90,11 @@ export function ProductTable({ products, onManage }: ProductTableProps) {
                     </p>
                     {filled.length > 1 && <p className="mt-1 text-[10px] text-[#a0a8ae]">{filled.length} lokasi</p>}
                   </td>
-                  <td className="py-4 pr-4 text-right text-xs font-semibold">
-                    {product.avgCost > 0 ? formatRupiah(product.avgCost) : <span className="text-[#b3bac0]">—</span>}
-                  </td>
+                  {canViewCost && (
+                    <td className="py-4 pr-4 text-right text-xs font-semibold">
+                      {product.avgCost > 0 ? formatRupiah(product.avgCost) : <span className="text-[#b3bac0]">—</span>}
+                    </td>
+                  )}
                   {onManage && (
                     <td className="py-4">
                       <div className="flex justify-end">
@@ -127,18 +130,20 @@ export function ProductTable({ products, onManage }: ProductTableProps) {
                 </span>
               </div>
               <dl className="mt-3 grid grid-cols-2 gap-2 text-[10px]">
-                <div>
+                <div className={canViewCost ? "" : "col-span-2"}>
                   <dt className="text-[#9aa3aa]">Stok</dt>
                   <dd className="mt-0.5 text-xs font-semibold">
                     {product.stock} <span className="font-normal text-[#9ca5ac]">{product.unit}</span>
                   </dd>
                 </div>
-                <div>
-                  <dt className="text-[#9aa3aa]">Harga modal</dt>
-                  <dd className="mt-0.5 text-xs font-semibold">
-                    {product.avgCost > 0 ? formatRupiah(product.avgCost) : <span className="text-[#b3bac0]">—</span>}
-                  </dd>
-                </div>
+                {canViewCost && (
+                  <div>
+                    <dt className="text-[#9aa3aa]">Harga modal</dt>
+                    <dd className="mt-0.5 text-xs font-semibold">
+                      {product.avgCost > 0 ? formatRupiah(product.avgCost) : <span className="text-[#b3bac0]">—</span>}
+                    </dd>
+                  </div>
+                )}
                 <div className="col-span-2">
                   <dt className="text-[#9aa3aa]">Lokasi</dt>
                   <dd className="mt-0.5 text-[11px] text-[#69757e]">{label}</dd>

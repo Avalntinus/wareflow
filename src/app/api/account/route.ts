@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 
 const updateSchema = z
   .object({
-    name: z.string().trim().min(2).optional(),
+    name: z.string().trim().min(2).max(80).optional(),
     currentPassword: z.string().optional(),
     newPassword: z.string().min(8).optional(),
   })

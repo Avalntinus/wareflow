@@ -22,6 +22,8 @@ const purchaseSchema = z.object({
 export async function GET() {
   const context = await getCurrentWorkspace();
   if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+  // Staf tidak perlu riwayat pembelian (berisi harga modal).
+  if (!canManage(context.user.role)) return NextResponse.json([]);
   return NextResponse.json(await db.purchase.findMany({ where: { workspaceId: context.workspaceId }, include: { supplier: true, items: { include: { product: true, location: true } } }, orderBy: { purchaseDate: "desc" } }));
 }
 
@@ -31,7 +33,7 @@ export async function POST(request: Request) {
   const parsed = purchaseSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Data pembelian tidak valid.", details: parsed.error.flatten() }, { status: 400 });
   const input = parsed.data;
-  const totalCost = input.items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
+  const canViewCost = canManage(context.user.role);
   const purchase = await db.$transaction(async (tx) => {
     let supplier = input.supplier
       ? await tx.supplier.findFirst({ where: { workspaceId: context.workspaceId, name: input.supplier } })
@@ -42,18 +44,35 @@ export async function POST(request: Request) {
     if (!supplier && input.supplier) {
       supplier = await tx.supplier.create({ data: { workspaceId: context.workspaceId, name: input.supplier } });
     }
-    const created = await tx.purchase.create({ data: { workspaceId: context.workspaceId, purchaseDate: input.purchaseDate, invoiceNo: input.invoiceNo, notes: input.notes, totalCost, supplierId: supplier?.id } });
+    const created = await tx.purchase.create({ data: { workspaceId: context.workspaceId, purchaseDate: input.purchaseDate, invoiceNo: input.invoiceNo, notes: input.notes, totalCost: 0, supplierId: supplier?.id } });
+    let actualTotal = 0;
     for (const item of input.items) {
       const location = await tx.location.findFirst({ where: { workspaceId: context.workspaceId, code: item.locationCode } });
       if (!location) throw new Error(`Lokasi ${item.locationCode} tidak ditemukan.`);
-      const product = await tx.product.findFirst({ where: { id: item.productId, workspaceId: context.workspaceId, archivedAt: null } });
+      const product = await tx.product.findFirst({
+        where: { id: item.productId, workspaceId: context.workspaceId, archivedAt: null },
+        select: {
+          id: true,
+          cost: true,
+          purchaseItems: { where: { purchase: { cancelledAt: null } }, select: { quantity: true, unitCost: true } },
+        },
+      });
       if (!product) throw new Error("Barang tidak ditemukan.");
-      await tx.purchaseItem.create({ data: { purchaseId: created.id, productId: item.productId, locationId: location.id, quantity: item.quantity, unitCost: item.unitCost } });
-      const current = await tx.stockLevel.upsert({ where: { productId_locationId: { productId: item.productId, locationId: location.id } }, update: { quantity: { increment: item.quantity } }, create: { productId: item.productId, locationId: location.id, quantity: item.quantity } });
+      // Staf tidak boleh menentukan harga modal; server memakai rata-rata yang ada.
+      const purchasedQty = product.purchaseItems.reduce((sum, entry) => sum + entry.quantity, 0);
+      const purchasedCost = product.purchaseItems.reduce((sum, entry) => sum + entry.quantity * entry.unitCost, 0);
+      const unitCost = canViewCost
+        ? item.unitCost
+        : purchasedQty > 0
+          ? Math.round(purchasedCost / purchasedQty)
+          : product.cost;
+      actualTotal += unitCost * item.quantity;
+      await tx.purchaseItem.create({ data: { purchaseId: created.id, productId: item.productId, locationId: location.id, quantity: item.quantity, unitCost } });
+      await tx.stockLevel.upsert({ where: { productId_locationId: { productId: item.productId, locationId: location.id } }, update: { quantity: { increment: item.quantity } }, create: { productId: item.productId, locationId: location.id, quantity: item.quantity } });
       await tx.stockMovement.create({ data: { productId: item.productId, locationId: location.id, type: "MASUK", quantity: item.quantity, referenceType: "PURCHASE", referenceId: created.id, userId: context.user.id } });
-      void current;
     }
-    return created;
+    await tx.purchase.update({ where: { id: created.id }, data: { totalCost: actualTotal } });
+    return { ...created, totalCost: actualTotal };
   });
   await logAudit({
     workspaceId: context.workspaceId,
@@ -61,7 +80,7 @@ export async function POST(request: Request) {
     action: "PURCHASE_CREATE",
     entity: "purchase",
     entityId: purchase.id,
-    detail: `Mencatat pembelian ${input.items.length} jenis barang (total Rp${totalCost.toLocaleString("id-ID")}).`,
+    detail: `Mencatat pembelian ${input.items.length} jenis barang (total Rp${purchase.totalCost.toLocaleString("id-ID")}).`,
   });
   await Promise.all(input.items.map((item) => checkLowStockPush(item.productId).catch(() => undefined)));
   return NextResponse.json(purchase, { status: 201 });

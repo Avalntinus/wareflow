@@ -54,9 +54,11 @@ export function ProductsView({
                 <Download size={15} /> Ekspor CSV
               </a>
             )}
-            <button type="button" onClick={onAdd} className="wd-primary">
-              <Plus size={16} /> Tambah barang
-            </button>
+            {canManage && (
+              <button type="button" onClick={onAdd} className="wd-primary">
+                <Plus size={16} /> Tambah barang
+              </button>
+            )}
           </div>
         }
       />
@@ -110,15 +112,17 @@ export function ProductsView({
               title={filter === "semua" ? "Belum ada barang" : "Tidak ada barang di filter ini"}
               description={
                 filter === "semua"
-                  ? "Tambahkan barang pertama, lalu catat pembelian untuk mengisi stok dan harga modal."
+                  ? canManage
+                    ? "Tambahkan barang pertama, lalu catat pembelian untuk mengisi stok dan harga modal."
+                    : "Belum ada barang. Minta pemilik menambahkan barang terlebih dahulu."
                   : "Semua barang di kategori ini sedang dalam kondisi aman."
               }
-              actionLabel={filter === "semua" ? "Tambah barang" : undefined}
-              onAction={filter === "semua" ? onAdd : undefined}
+              actionLabel={filter === "semua" && canManage ? "Tambah barang" : undefined}
+              onAction={filter === "semua" && canManage ? onAdd : undefined}
             />
           )
         ) : (
-          <ProductTable products={visibleProducts} onManage={onManage} />
+          <ProductTable products={visibleProducts} onManage={onManage} canViewCost={canManage} />
         )}
       </section>
     </>

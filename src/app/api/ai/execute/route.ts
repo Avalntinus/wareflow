@@ -21,8 +21,14 @@ export async function POST(request: Request) {
 
   const parsed = actionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Aksi tidak valid." }, { status: 400 });
-  if (!canManage(context.user.role) && (parsed.data.intent === "edit_product" || parsed.data.intent === "recategorize")) {
-    return NextResponse.json({ error: "Hanya pemilik yang bisa mengubah barang atau kategori." }, { status: 403 });
+  if (
+    !canManage(context.user.role) &&
+    (parsed.data.intent === "add_product" || parsed.data.intent === "edit_product" || parsed.data.intent === "recategorize")
+  ) {
+    return NextResponse.json({ error: "Hanya pemilik yang bisa menambah atau mengubah barang." }, { status: 403 });
+  }
+  if (!canManage(context.user.role) && parsed.data.intent === "stock_in") {
+    delete parsed.data.args.unitCost;
   }
 
   try {

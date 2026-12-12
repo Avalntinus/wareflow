@@ -29,7 +29,8 @@ const saveSchema = z.object({
 export async function GET() {
   const context = await getCurrentWorkspace();
   if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
-  return NextResponse.json(await getAiStatus(context.workspaceId));
+  const status = await getAiStatus(context.workspaceId);
+  return NextResponse.json(canManage(context.user.role) ? status : { ...status, keyHint: null });
 }
 
 export async function PATCH(request: Request) {

@@ -126,7 +126,9 @@ export async function resolveAssistantPlan(
   parsed: ParsedCommand,
   source: "local" | "ai",
   credentials: AiCredentials | null = null,
+  options: { canViewCost?: boolean } = {},
 ): Promise<ResolvedAssistant> {
+  const canViewCost = options.canViewCost ?? true;
   if (parsed.kind === "clarify") return clarify(parsed.reply, source);
 
   const [products, locations, categoryRows] = await Promise.all([
@@ -395,13 +397,12 @@ export async function resolveAssistantPlan(
         quantity,
         locationCode: location.code,
         locationName: location.name,
-        unitCost,
+        ...(canViewCost ? { unitCost } : {}),
       },
       details: [
         `Lokasi tujuan: ${location.name} (${location.code})`,
         `Stok saat ini: ${currentStock} ${product.unit}`,
-        `Harga modal satuan: ${rupiah(unitCost)}`,
-        `Total: ${rupiah(unitCost * quantity)}`,
+        ...(canViewCost ? [`Harga modal satuan: ${rupiah(unitCost)}`, `Total: ${rupiah(unitCost * quantity)}`] : []),
       ],
     },
   };

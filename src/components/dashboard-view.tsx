@@ -25,10 +25,12 @@ export function DashboardView({
   onNavigate,
   onManage,
   simpleMode = false,
+  canViewCost = true,
 }: {
   summary: DashboardSummary;
   products: Product[];
   simpleMode?: boolean;
+  canViewCost?: boolean;
   onAdd: () => void;
   onAi: () => void;
   onNavigate: (page: "barang" | "pembelian" | "stock-count") => void;
@@ -53,9 +55,11 @@ export function DashboardView({
           <button type="button" className="wd-secondary" onClick={onAi}>
             <Sparkles /> Asisten
           </button>
-          <button type="button" className="wd-primary" onClick={onAdd}>
-            <Plus /> Tambah barang
-          </button>
+          {canViewCost && (
+            <button type="button" className="wd-primary" onClick={onAdd}>
+              <Plus /> Tambah barang
+            </button>
+          )}
         </div>
       </div>
 
@@ -71,13 +75,17 @@ export function DashboardView({
           <div>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-[13px] font-bold">Nilai persediaan</h2>
-                <p className="mt-1 text-[11px] text-[#8b959d]">Harga modal rata-rata seluruh barang</p>
+                <h2 className="text-[13px] font-bold">{canViewCost ? "Nilai persediaan" : "Stok tersimpan"}</h2>
+                <p className="mt-1 text-[11px] text-[#8b959d]">
+                  {canViewCost ? "Harga modal rata-rata seluruh barang" : "Total unit di seluruh lokasi"}
+                </p>
               </div>
-              <span className="rounded-md bg-[#f8fafb] px-2 py-1 text-[10px] font-extrabold tracking-wide">IDR</span>
+              <span className="rounded-md bg-[#f8fafb] px-2 py-1 text-[10px] font-extrabold tracking-wide">
+                {canViewCost ? "IDR" : "UNIT"}
+              </span>
             </div>
             <p className="mt-4 text-[clamp(30px,4vw,54px)] font-extrabold leading-none tracking-[-0.075em]">
-              {formatRupiah(summary.inventoryValue)}
+              {canViewCost ? formatRupiah(summary.inventoryValue) : formatNumber(summary.totalUnits)}
             </p>
             <p className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[#8b959d]">
               <span className="inline-flex items-center gap-1 rounded-md bg-[#e8f6f3] px-1.5 py-1 font-bold text-[#2c8e7a]">
@@ -263,7 +271,7 @@ export function DashboardView({
             Belum ada barang. Tambahkan barang pertama untuk mulai memantau stok.
           </p>
         ) : (
-          <ProductTable products={products.slice(0, 5)} onManage={onManage} />
+          <ProductTable products={products.slice(0, 5)} onManage={onManage} canViewCost={canViewCost} />
         )}
       </section>
     </>

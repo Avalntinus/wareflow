@@ -3,6 +3,7 @@ import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { assertAiQuota } from "@/lib/ai/quota";
 import { getAiCredentials } from "@/lib/ai/credentials";
+import { canManage } from "@/lib/audit";
 import { AiProviderError, generateParts } from "@/lib/ai/provider";
 import { DEFAULT_AI_MODEL } from "@/lib/ai/models";
 
@@ -11,6 +12,7 @@ export const maxDuration = 30;
 export async function POST(request: Request) {
   const context = await getCurrentWorkspace();
   if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+  if (!canManage(context.user.role)) return NextResponse.json({ error: "Hanya pemilik yang bisa memakai Scan Nota." }, { status: 403 });
   try {
     await assertAiQuota("SCAN_NOTA", context.workspaceId);
     const form = await request.formData();

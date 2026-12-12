@@ -346,12 +346,14 @@ export function AdjustStockModal({
   product,
   locations,
   initialMode = "in",
+  canViewCost = true,
   onClose,
   onSaved,
 }: {
   product: Product;
   locations: Location[];
   initialMode?: "in" | "adjust";
+  canViewCost?: boolean;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -412,7 +414,7 @@ export function AdjustStockModal({
         body: JSON.stringify({
           purchaseDate: new Date().toISOString().slice(0, 10),
           notes: reason.trim() || "Penambahan stok",
-          items: [{ productId: product.id, locationCode, quantity, unitCost: Math.max(0, unitCost) }],
+          items: [{ productId: product.id, locationCode, quantity, unitCost: canViewCost ? Math.max(0, unitCost) : 0 }],
         }),
       });
     } else {
@@ -488,7 +490,7 @@ export function AdjustStockModal({
         </label>
 
         {mode === "in" ? (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className={`grid gap-4 ${canViewCost ? "sm:grid-cols-2" : ""}`}>
             <label>
               <span className="label">Jumlah masuk</span>
               <input
@@ -500,17 +502,19 @@ export function AdjustStockModal({
                 required
               />
             </label>
-            <label>
-              <span className="label">Harga modal per {product.unit}</span>
-              <input
-                type="number"
-                min={0}
-                value={unitCost}
-                onChange={(event) => setUnitCost(Number(event.target.value))}
-                className="input"
-                required
-              />
-            </label>
+            {canViewCost && (
+              <label>
+                <span className="label">Harga modal per {product.unit}</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={unitCost}
+                  onChange={(event) => setUnitCost(Number(event.target.value))}
+                  className="input"
+                  required
+                />
+              </label>
+            )}
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -551,7 +555,9 @@ export function AdjustStockModal({
 
         <p className="rounded-lg bg-[#f6f8f9] p-3 text-[11px] leading-5 text-[#7a858d]">
           {mode === "in"
-            ? "Penambahan stok dicatat sebagai pembelian, sehingga harga modal rata-rata ikut diperbarui."
+            ? canViewCost
+              ? "Penambahan stok dicatat sebagai pembelian, sehingga harga modal rata-rata ikut diperbarui."
+              : "Penambahan stok dicatat sebagai pembelian dan langsung menambah stok di lokasi yang dipilih."
             : "Penyesuaian dicatat sebagai Hitung Stok/koreksi, sehingga selisih stok punya jejak."}
         </p>
 

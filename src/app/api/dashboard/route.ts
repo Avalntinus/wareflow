@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { canManage } from "@/lib/audit";
 
 export async function GET() {
   const context = await getCurrentWorkspace();
@@ -42,7 +43,7 @@ export async function GET() {
     productCount: products.length,
     totalUnits,
     lowStock,
-    inventoryValue: Math.round(inventoryValue),
+    inventoryValue: canManage(context.user.role) ? Math.round(inventoryValue) : 0,
     locationCount: locationsWithStock.size,
     categories: Array.from(categories.values()).sort((a, b) => b.units - a.units),
     user: {

@@ -19,6 +19,7 @@ const productSchema = z.object({
 export async function GET(request: Request) {
   const context = await getCurrentWorkspace();
   if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+  const canViewCost = canManage(context.user.role);
   const search = new URL(request.url).searchParams.get("search")?.trim().toLowerCase();
   const products = await db.product.findMany({
     where: { workspaceId: context.workspaceId, archivedAt: null, ...(search ? { OR: [{ normalizedName: { contains: search } }, { sku: { contains: search } }] } : {}) },
@@ -35,7 +36,8 @@ export async function GET(request: Request) {
       const totalCost = purchaseItems.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
       return {
         ...product,
-        avgCost: totalPurchased > 0 ? Math.round(totalCost / totalPurchased) : product.cost,
+        cost: canViewCost ? product.cost : 0,
+        avgCost: canViewCost ? (totalPurchased > 0 ? Math.round(totalCost / totalPurchased) : product.cost) : 0,
         totalStock: product.stockLevels.reduce((sum, level) => sum + level.quantity, 0),
       };
     }),
@@ -45,6 +47,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const context = await getCurrentWorkspace();
   if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+  if (!canManage(context.user.role)) return NextResponse.json({ error: "Hanya pemilik yang bisa menambah barang." }, { status: 403 });
   const parsed = productSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Data barang tidak valid.", details: parsed.error.flatten() }, { status: 400 });
   const input = parsed.data;

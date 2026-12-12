@@ -50,7 +50,9 @@ export function AiPanel({
     {
       id: "greeting",
       role: "assistant",
-      text: "Halo 👋 Saya bisa mencari barang, menambah barang, mengeluarkan atau menambah stok, mengubah harga, dan mengelompokkan kategori otomatis. Untuk perubahan data, saya akan minta konfirmasi dulu.",
+      text: canManage
+        ? "Halo 👋 Saya bisa mencari barang, menambah barang, mengeluarkan atau menambah stok, mengubah harga, dan mengelompokkan kategori otomatis. Untuk perubahan data, saya akan minta konfirmasi dulu."
+        : "Halo 👋 Saya bisa mencari barang serta menambah atau mengurangi stok. Untuk perubahan data, saya akan minta konfirmasi dulu.",
     },
   ]);
   const [loading, setLoading] = useState(false);

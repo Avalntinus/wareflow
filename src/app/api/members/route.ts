@@ -75,12 +75,13 @@ export async function POST(request: Request) {
 
   let emailSent = true;
   try {
-    const appUrl = new URL("/login", request.url).toString();
+    const appUrl = process.env.APP_URL?.trim() || new URL("/login", request.url).toString();
+    const workspaceName = workspace?.name ?? "Wareflow";
     await sendEmail({
       to: email,
-      subject: `Undangan ke ${workspace?.name ?? "Wareflow"}`,
-      text: `Anda diundang bergabung ke ruang kerja ${workspace?.name ?? "Wareflow"} di Wareflow. Daftar dengan email ini di ${appUrl} (pilih "Daftar sekarang"). Undangan berlaku 7 hari.`,
-      html: `<p>Anda diundang bergabung ke ruang kerja <b>${workspace?.name ?? "Wareflow"}</b> di Wareflow.</p><p>Daftar dengan email ini di <a href="${appUrl}">${appUrl}</a> lalu pilih <b>Daftar sekarang</b>. Undangan berlaku 7 hari.</p>`,
+      subject: `Undangan ke ${workspaceName}`,
+      text: `Anda diundang bergabung ke ruang kerja ${workspaceName} di Wareflow. Daftar dengan email ini di ${appUrl} (pilih "Daftar sekarang"). Undangan berlaku 7 hari.`,
+      html: `<p>Anda diundang bergabung ke ruang kerja <b>${escapeHtml(workspaceName)}</b> di Wareflow.</p><p>Daftar dengan email ini di <a href="${escapeHtml(appUrl)}">${escapeHtml(appUrl)}</a> lalu pilih <b>Daftar sekarang</b>. Undangan berlaku 7 hari.</p>`,
     });
   } catch {
     emailSent = false;
@@ -145,4 +146,8 @@ export async function DELETE(request: Request) {
   }
 
   return NextResponse.json({ error: "Pilih anggota atau undangan yang akan dihapus." }, { status: 400 });
+}
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 }

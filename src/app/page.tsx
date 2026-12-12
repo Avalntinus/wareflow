@@ -160,6 +160,8 @@ export default function Home() {
       hidden.add("laporan");
       hidden.add("belanja");
       hidden.add("pemasok");
+      hidden.add("pembelian");
+      hidden.add("scan-nota");
     }
     return hidden;
   }, [simpleMode, canManage]);
@@ -379,6 +381,7 @@ export default function Home() {
           onNavigate={navigate}
           onManage={setManagingProduct}
           simpleMode={simpleMode}
+          canViewCost={canManage}
         />
       ) : (
         <div className="rounded-2xl border border-[#f0d6d1] bg-[#fff8f6] p-5 text-sm text-[#a45b4f]">
@@ -712,7 +715,7 @@ export default function Home() {
       </div>
 
       <nav className="wd-dock flex lg:hidden" aria-label="Navigasi utama">
-        {mobileDock.map((key) => {
+        {mobileDock.filter((key) => !hiddenPages.has(key)).map((key) => {
           const item = [...mainNav, ...otherNav].find((entry) => entry.key === key)!;
           return <DockButton key={key} page={key} label={item.label} short={item.short} icon={item.icon} />;
         })}
@@ -889,6 +892,7 @@ export default function Home() {
           product={stockAdjust.product}
           locations={locations}
           initialMode={stockAdjust.mode}
+          canViewCost={canManage}
           onClose={() => setStockAdjust(null)}
           onSaved={async () => {
             await loadData();

@@ -90,10 +90,17 @@ export async function POST(request: Request) {
   // Perintah lokal (tanpa AI) untuk aksi umum: tambah barang, keluar/masuk stok, edit.
   const local = parseLocalCommand(question);
   if (local) {
-    if (!canManage(context.user.role) && local.kind === "action" && (local.intent === "edit_product" || local.intent === "recategorize")) {
-      return NextResponse.json({ reply: "Hanya pemilik yang bisa mengubah barang atau kategori.", action: null, source: "local", cards: [], fallback: false });
+    if (
+      !canManage(context.user.role) &&
+      local.kind === "action" &&
+      (local.intent === "add_product" || local.intent === "edit_product" || local.intent === "recategorize")
+    ) {
+      return NextResponse.json({ reply: "Hanya pemilik yang bisa menambah atau mengubah barang.", action: null, source: "local", cards: [], fallback: false });
     }
-    const resolved = await resolveAssistantPlan(context.workspaceId, local, "local", credentials);
+    if (!canManage(context.user.role) && local.kind === "action" && local.intent === "stock_in") {
+      delete local.args.unitCost;
+    }
+    const resolved = await resolveAssistantPlan(context.workspaceId, local, "local", credentials, { canViewCost: canManage(context.user.role) });
     return NextResponse.json({
       reply: resolved.reply,
       action: resolved.kind === "action" ? resolved.action : null,
@@ -125,14 +132,21 @@ export async function POST(request: Request) {
     });
     const plan = await planWithAi(question, credentials, products, locations);
     if (plan) {
-      if (!canManage(context.user.role) && (plan.intent === "edit_product" || plan.intent === "recategorize")) {
-        return NextResponse.json({ reply: "Hanya pemilik yang bisa mengubah barang atau kategori.", action: null, source: "ai", cards: [], fallback: false });
+      if (
+        !canManage(context.user.role) &&
+        (plan.intent === "add_product" || plan.intent === "edit_product" || plan.intent === "recategorize")
+      ) {
+        return NextResponse.json({ reply: "Hanya pemilik yang bisa menambah atau mengubah barang.", action: null, source: "ai", cards: [], fallback: false });
+      }
+      if (!canManage(context.user.role) && plan.intent === "stock_in") {
+        delete plan.args.unitCost;
       }
       const resolved = await resolveAssistantPlan(
         context.workspaceId,
         { kind: "action", intent: plan.intent, args: plan.args },
         "ai",
         credentials,
+        { canViewCost: canManage(context.user.role) },
       );
       return NextResponse.json({
         reply: resolved.reply,
