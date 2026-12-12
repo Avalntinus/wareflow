@@ -59,6 +59,10 @@ RESEND_API_KEY="re_..."
 EMAIL_FROM="Wareflow <no-reply@domain-sendiri.com>"
 ```
 
+Setelah provider email aktif, isi juga `OTP_SECRET` (buat dengan `openssl rand -hex 32`).
+Nilai ini dipakai untuk hash HMAC kode OTP; tanpa nilai ini production memakai hash
+SHA-256 biasa yang lebih lemah.
+
 Jika `BREVO_API_KEY` dan `RESEND_API_KEY` sama-sama diisi, Brevo yang dipakai. Tanpa provider email, kode OTP hanya ditulis ke log server saat development; di production pengiriman akan gagal dengan pesan error (bukan diam-diam).
 
 ## Pengingat stok menipis

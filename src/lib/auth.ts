@@ -1,6 +1,6 @@
 import { compare, hash } from "bcryptjs";
 import { cookies } from "next/headers";
-import { createHash, randomInt } from "crypto";
+import { createHash, createHmac, randomBytes, randomInt } from "crypto";
 import { db } from "@/lib/db";
 import { EmailNotConfiguredError, sendEmail } from "@/lib/email";
 
@@ -40,11 +40,15 @@ export async function authenticate(email: string, password: string) {
   return user;
 }
 
+function hashSessionToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
 export async function createSession(userId: string) {
-  const token = crypto.randomUUID();
+  const token = randomBytes(32).toString("base64url");
   await db.session.create({
     data: {
-      token,
+      token: hashSessionToken(token),
       userId,
       expiresAt: new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000),
     },
@@ -100,7 +104,7 @@ export async function issueOtp(userId: string, purpose: "REGISTER" | "LOGIN") {
   }
 
   const code = String(randomInt(100000, 1000000));
-  const codeHash = createHash("sha256").update(code).digest("hex");
+  const codeHash = hashOtp(code);
   await db.otpCode.updateMany({
     where: { userId, purpose, usedAt: null },
     data: { usedAt: new Date() },
@@ -139,6 +143,9 @@ export async function issueOtp(userId: string, purpose: "REGISTER" | "LOGIN") {
 }
 
 export function hashOtp(code: string) {
+  const secret = process.env.OTP_SECRET?.trim();
+  if (secret) return createHmac("sha256", secret).update(code).digest("hex");
+  // Fallback hanya untuk development; production wajib mengisi OTP_SECRET.
   return createHash("sha256").update(code).digest("hex");
 }
 
@@ -146,7 +153,7 @@ export async function getCurrentUser() {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const session = await db.session.findUnique({
-    where: { token },
+    where: { token: hashSessionToken(token) },
     include: { user: true },
   });
   if (!session || session.expiresAt < new Date()) return null;
@@ -198,6 +205,6 @@ export async function getCurrentWorkspace() {
 export async function destroySession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
-  if (token) await db.session.deleteMany({ where: { token } });
+  if (token) await db.session.deleteMany({ where: { token: hashSessionToken(token) } });
   cookieStore.delete(SESSION_COOKIE);
 }
