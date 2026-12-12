@@ -173,7 +173,7 @@ export default function LoginPage() {
                 <h2 className="mt-2 text-[26px] font-extrabold tracking-[-0.04em]">
                   {mode === "login" ? "Masuk ke akun" : "Daftar akun baru"}
                 </h2>
-                <p className="mt-2 text-xs leading-5 text-[#8d999f]">Setiap login dilindungi kode OTP melalui email.</p>
+                <p className="mt-2 text-xs leading-5 text-[#8d999f]">Masuk dengan email dan kata sandi. Akun baru diverifikasi lewat kode OTP email.</p>
 
                 <form onSubmit={submit} className="mt-7 space-y-4">
                   {mode === "register" && (
@@ -216,7 +216,7 @@ export default function LoginPage() {
                   </div>
                   {error && <p className="rounded-xl bg-[#fff0ee] p-3 text-xs text-[#c96559]">{error}</p>}
                   <button disabled={loading} className="wd-primary h-11 w-full disabled:opacity-60">
-                    {loading ? "Memproses..." : mode === "login" ? "Lanjut dengan OTP" : "Daftar & kirim OTP"} <ArrowRight size={16} />
+                    {loading ? "Memproses..." : mode === "login" ? "Masuk" : "Daftar & kirim OTP"} <ArrowRight size={16} />
                   </button>
                 </form>
 
