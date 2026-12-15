@@ -54,6 +54,7 @@ export async function POST(request: Request) {
         select: {
           id: true,
           cost: true,
+          stockLevels: { select: { quantity: true } },
           purchaseItems: { where: { purchase: { cancelledAt: null } }, select: { quantity: true, unitCost: true } },
         },
       });
@@ -61,14 +62,18 @@ export async function POST(request: Request) {
       // Staf tidak boleh menentukan harga modal; server memakai rata-rata yang ada.
       const purchasedQty = product.purchaseItems.reduce((sum, entry) => sum + entry.quantity, 0);
       const purchasedCost = product.purchaseItems.reduce((sum, entry) => sum + entry.quantity * entry.unitCost, 0);
-      const unitCost = canViewCost
-        ? item.unitCost
-        : purchasedQty > 0
-          ? Math.round(purchasedCost / purchasedQty)
-          : product.cost;
+      const existingCost = product.cost > 0 ? product.cost : purchasedQty > 0 ? Math.round(purchasedCost / purchasedQty) : 0;
+      const unitCost = canViewCost ? item.unitCost : existingCost;
       actualTotal += unitCost * item.quantity;
+      const currentStock = product.stockLevels.reduce((sum, level) => sum + level.quantity, 0);
       await tx.purchaseItem.create({ data: { purchaseId: created.id, productId: item.productId, locationId: location.id, quantity: item.quantity, unitCost } });
       await tx.stockLevel.upsert({ where: { productId_locationId: { productId: item.productId, locationId: location.id } }, update: { quantity: { increment: item.quantity } }, create: { productId: item.productId, locationId: location.id, quantity: item.quantity } });
+      if (canViewCost && unitCost > 0) {
+        const nextCost = currentStock > 0 && existingCost > 0
+          ? Math.round((currentStock * existingCost + item.quantity * unitCost) / (currentStock + item.quantity))
+          : unitCost;
+        await tx.product.update({ where: { id: product.id }, data: { cost: nextCost } });
+      }
       await tx.stockMovement.create({ data: { productId: item.productId, locationId: location.id, type: "MASUK", quantity: item.quantity, referenceType: "PURCHASE", referenceId: created.id, userId: context.user.id } });
     }
     await tx.purchase.update({ where: { id: created.id }, data: { totalCost: actualTotal } });

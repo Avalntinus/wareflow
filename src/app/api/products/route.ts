@@ -34,10 +34,11 @@ export async function GET(request: Request) {
     products.map(({ purchaseItems, ...product }) => {
       const totalPurchased = purchaseItems.reduce((sum, item) => sum + item.quantity, 0);
       const totalCost = purchaseItems.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
+      const effectiveCost = product.cost > 0 ? product.cost : totalPurchased > 0 ? Math.round(totalCost / totalPurchased) : 0;
       return {
         ...product,
-        cost: canViewCost ? product.cost : 0,
-        avgCost: canViewCost ? (totalPurchased > 0 ? Math.round(totalCost / totalPurchased) : product.cost) : 0,
+        cost: canViewCost ? effectiveCost : 0,
+        avgCost: canViewCost ? effectiveCost : 0,
         totalStock: product.stockLevels.reduce((sum, level) => sum + level.quantity, 0),
       };
     }),

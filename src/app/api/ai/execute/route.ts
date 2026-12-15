@@ -3,14 +3,38 @@ import { z } from "zod";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { consumeRateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { OWNER_ONLY_INTENTS, type AssistantIntent } from "@/lib/ai/assistant";
 import { AssistantActionError, executeAssistantAction } from "@/lib/ai/assistant-service";
 import { canManage, logAudit } from "@/lib/audit";
 import { checkLowStockPush } from "@/lib/low-stock-push";
 
-const actionSchema = z.object({
-  intent: z.enum(["add_product", "stock_out", "stock_in", "edit_product", "recategorize"]),
+const intentEnum = z.enum([
+  "add_product",
+  "stock_out",
+  "stock_in",
+  "set_stock",
+  "move_stock",
+  "edit_product",
+  "archive_product",
+  "recategorize",
+]);
+
+const singleActionSchema = z.object({
+  intent: intentEnum,
   args: z.record(z.string(), z.unknown()),
 });
+
+const requestSchema = z.union([
+  z.object({ actions: z.array(singleActionSchema).min(1).max(15) }),
+  singleActionSchema,
+]);
+
+const STOCK_AFFECTING_INTENTS: ReadonlySet<AssistantIntent> = new Set([
+  "stock_out",
+  "stock_in",
+  "set_stock",
+  "move_stock",
+]);
 
 export async function POST(request: Request) {
   const context = await getCurrentWorkspace();
@@ -19,54 +43,93 @@ export async function POST(request: Request) {
   const limit = await consumeRateLimit(`ai-exec:${context.workspaceId}`, 30, 10 * 60);
   if (!limit.allowed) return tooManyRequests(limit.retryAfter);
 
-  const parsed = actionSchema.safeParse(await request.json().catch(() => null));
+  const parsed = requestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Aksi tidak valid." }, { status: 400 });
-  if (
-    !canManage(context.user.role) &&
-    (parsed.data.intent === "add_product" || parsed.data.intent === "edit_product" || parsed.data.intent === "recategorize")
-  ) {
-    return NextResponse.json({ error: "Hanya pemilik yang bisa menambah atau mengubah barang." }, { status: 403 });
-  }
-  if (!canManage(context.user.role) && parsed.data.intent === "stock_in") {
-    delete parsed.data.args.unitCost;
+
+  const actions = "actions" in parsed.data ? parsed.data.actions : [parsed.data];
+  const isOwner = canManage(context.user.role);
+
+  for (const item of actions) {
+    if (!isOwner && OWNER_ONLY_INTENTS.has(item.intent)) {
+      return NextResponse.json(
+        { error: "Hanya pemilik yang bisa menambah, mengubah, mengarsipkan, atau mengelompokkan barang." },
+        { status: 403 },
+      );
+    }
+    if (!isOwner && item.intent === "stock_in") {
+      delete item.args.unitCost;
+    }
   }
 
-  try {
-    const result = await executeAssistantAction(
-      context.workspaceId,
-      {
-        intent: parsed.data.intent,
-        args: parsed.data.args,
-        summary: "",
-        details: [],
-      },
-      context.user.id,
-    );
-    await db.aiUsageLog.create({
-      data: { workspaceId: context.workspaceId, feature: "AKSI_AI", status: "BERHASIL" },
-    });
-    await logAudit({
-      workspaceId: context.workspaceId,
-      userId: context.user.id,
-      action: "AI_ACTION",
-      entity: "product",
-      entityId: result.productId,
-      detail: `Asisten: ${result.message}`,
-    });
-    if (result.productId && (parsed.data.intent === "stock_out" || parsed.data.intent === "stock_in")) {
-      await checkLowStockPush(result.productId).catch(() => undefined);
-    }
-    return NextResponse.json({ ok: true, message: result.message, productId: result.productId });
-  } catch (error) {
-    const message = error instanceof AssistantActionError ? error.message : "Aksi gagal dijalankan.";
-    await db.aiUsageLog.create({
-      data: {
+  const results: { intent: AssistantIntent; ok: boolean; message: string; productId?: string }[] = [];
+  const lowStockCheckIds = new Set<string>();
+
+  for (const item of actions) {
+    try {
+      const result = await executeAssistantAction(
+        context.workspaceId,
+        {
+          intent: item.intent,
+          args: item.args,
+          summary: "",
+          details: [],
+        },
+        context.user.id,
+        { canViewCost: isOwner },
+      );
+      results.push({ intent: item.intent, ok: true, message: result.message, productId: result.productId });
+      await db.aiUsageLog.create({
+        data: { workspaceId: context.workspaceId, feature: "AKSI_AI", status: "BERHASIL" },
+      });
+      await logAudit({
         workspaceId: context.workspaceId,
-        feature: "AKSI_AI",
-        status: "GAGAL",
-        errorCode: message.slice(0, 120),
-      },
-    });
-    return NextResponse.json({ error: message }, { status: 400 });
+        userId: context.user.id,
+        action: "AI_ACTION",
+        entity: "product",
+        entityId: result.productId,
+        detail: `Asisten: ${result.message}`,
+      });
+      if (result.productId && STOCK_AFFECTING_INTENTS.has(item.intent)) {
+        lowStockCheckIds.add(result.productId);
+      }
+    } catch (error) {
+      const message = error instanceof AssistantActionError ? error.message : "Aksi gagal dijalankan.";
+      results.push({ intent: item.intent, ok: false, message });
+      await db.aiUsageLog.create({
+        data: {
+          workspaceId: context.workspaceId,
+          feature: "AKSI_AI",
+          status: "GAGAL",
+          errorCode: message.slice(0, 120),
+        },
+      });
+    }
   }
+
+  await Promise.all(Array.from(lowStockCheckIds).map((productId) => checkLowStockPush(productId).catch(() => undefined)));
+
+  const succeeded = results.filter((r) => r.ok);
+  const failed = results.filter((r) => !r.ok);
+
+  if (!succeeded.length) {
+    return NextResponse.json(
+      { ok: false, error: failed[0]?.message ?? "Aksi gagal dijalankan.", results },
+      { status: 400 },
+    );
+  }
+
+  const combinedMessage =
+    results.length === 1
+      ? succeeded[0].message
+      : failed.length === 0
+        ? `${succeeded.length} aksi berhasil dijalankan: ${succeeded.map((r) => r.message).join(" • ")}`
+        : `${succeeded.length} berhasil, ${failed.length} gagal. ${results.map((r) => (r.ok ? `✓ ${r.message}` : `✕ ${r.message}`)).join(" • ")}`;
+
+  return NextResponse.json({
+    ok: failed.length === 0,
+    partial: failed.length > 0,
+    message: combinedMessage,
+    productId: succeeded[0]?.productId,
+    results,
+  });
 }

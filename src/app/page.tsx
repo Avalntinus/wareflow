@@ -905,6 +905,7 @@ export default function Home() {
           onClose={() => setShowAi(false)}
           onDataChanged={loadData}
           canManage={canManage}
+          locations={locations}
           onOpenSettings={() => {
             setShowAi(false);
             setActive("pengaturan");

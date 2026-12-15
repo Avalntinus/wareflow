@@ -29,7 +29,7 @@ export async function GET() {
 
     const totalPurchased = product.purchaseItems.reduce((sum, item) => sum + item.quantity, 0);
     const totalCost = product.purchaseItems.reduce((sum, item) => sum + item.quantity * item.unitCost, 0);
-    const unitCost = totalPurchased > 0 ? totalCost / totalPurchased : product.cost;
+    const unitCost = product.cost > 0 ? product.cost : totalPurchased > 0 ? totalCost / totalPurchased : 0;
     inventoryValue += quantity * unitCost;
 
     const name = product.category?.name ?? "Lainnya";
