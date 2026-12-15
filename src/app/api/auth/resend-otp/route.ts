@@ -6,7 +6,7 @@ import { otpErrorResponse } from "@/lib/otp-response";
 import { consumeRateLimit, requestIp, tooManyRequests } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
-  const parsed = z.object({ email: z.string().email(), purpose: z.enum(["REGISTER", "LOGIN"]) }).safeParse(await request.json().catch(() => null));
+  const parsed = z.object({ email: z.string().trim().email(), purpose: z.enum(["REGISTER", "LOGIN", "RESET_PASSWORD"]) }).safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Email atau jenis verifikasi tidak valid." }, { status: 400 });
 
   const ip = requestIp(request);

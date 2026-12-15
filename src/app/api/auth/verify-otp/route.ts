@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { createSession, hashOtp } from "@/lib/auth";
+import { createSession, verifyOtpHash } from "@/lib/auth";
 import { consumeRateLimit, requestIp, tooManyRequests } from "@/lib/rate-limit";
 
 const schema = z.object({
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   });
   if (!otp || otp.expiresAt < new Date()) return NextResponse.json({ error: "Kode OTP sudah kedaluwarsa. Kirim ulang kode baru." }, { status: 400 });
   if (otp.attempts >= 5) return NextResponse.json({ error: "Percobaan OTP terlalu banyak. Kirim ulang kode baru." }, { status: 429 });
-  if (otp.codeHash !== hashOtp(parsed.data.code)) {
+  if (!verifyOtpHash(otp.codeHash, parsed.data.code)) {
     await db.otpCode.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
     return NextResponse.json({ error: "Kode OTP salah." }, { status: 400 });
   }

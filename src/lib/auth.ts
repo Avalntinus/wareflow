@@ -1,6 +1,6 @@
 import { compare, hash } from "bcryptjs";
 import { cookies } from "next/headers";
-import { createHash, createHmac, randomBytes, randomInt } from "crypto";
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { db } from "@/lib/db";
 import { EmailNotConfiguredError, sendEmail } from "@/lib/email";
 
@@ -84,7 +84,24 @@ function otpCooldownSeconds() {
   return Number.isFinite(configured) && configured > 0 ? configured : 0;
 }
 
-export async function issueOtp(userId: string, purpose: "REGISTER" | "LOGIN") {
+export type OtpPurpose = "REGISTER" | "LOGIN" | "RESET_PASSWORD";
+
+export function buildOtpEmail(purpose: OtpPurpose, code: string) {
+  if (purpose === "RESET_PASSWORD") {
+    return {
+      subject: "Reset kata sandi Wareflow",
+      text: `Kode reset kata sandi Wareflow Anda adalah ${code}. Kode berlaku selama 10 menit. Abaikan email ini jika Anda tidak meminta reset kata sandi.`,
+      html: `<p>Kode reset kata sandi Wareflow Anda adalah <strong style="font-size:20px;letter-spacing:4px">${code}</strong></p><p>Kode berlaku selama 10 menit. Abaikan email ini jika Anda tidak meminta reset kata sandi dan jangan bagikan kode kepada siapa pun.</p>`,
+    };
+  }
+  return {
+    subject: "Kode verifikasi Wareflow",
+    text: `Kode OTP Wareflow Anda adalah ${code}. Kode berlaku selama 10 menit.`,
+    html: `<p>Kode OTP Wareflow Anda adalah <strong style="font-size:20px;letter-spacing:4px">${code}</strong></p><p>Kode berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.</p>`,
+  };
+}
+
+export async function issueOtp(userId: string, purpose: OtpPurpose) {
   const user = await db.user.findUnique({ where: { id: userId }, select: { email: true } });
   if (!user) throw new Error("Pengguna tidak ditemukan.");
 
@@ -118,12 +135,11 @@ export async function issueOtp(userId: string, purpose: "REGISTER" | "LOGIN") {
     },
   });
 
+  const emailContent = buildOtpEmail(purpose, code);
   try {
     await sendEmail({
       to: user.email,
-      subject: "Kode verifikasi Wareflow",
-      text: `Kode OTP Wareflow Anda adalah ${code}. Kode berlaku selama 10 menit.`,
-      html: `<p>Kode OTP Wareflow Anda adalah <strong style="font-size:20px;letter-spacing:4px">${code}</strong></p><p>Kode berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.</p>`,
+      ...emailContent,
     });
   } catch (error) {
     if (error instanceof EmailNotConfiguredError && process.env.NODE_ENV !== "production") {
@@ -147,6 +163,14 @@ export function hashOtp(code: string) {
   if (secret) return createHmac("sha256", secret).update(code).digest("hex");
   // Fallback hanya untuk development; production wajib mengisi OTP_SECRET.
   return createHash("sha256").update(code).digest("hex");
+}
+
+export function verifyOtpHash(expectedHash: string, code: string) {
+  const actualHash = hashOtp(code);
+  const expectedBuf = Buffer.from(expectedHash, "utf8");
+  const actualBuf = Buffer.from(actualHash, "utf8");
+  if (expectedBuf.length !== actualBuf.length) return false;
+  return timingSafeEqual(expectedBuf, actualBuf);
 }
 
 export async function getCurrentUser() {

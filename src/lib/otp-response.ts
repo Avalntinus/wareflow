@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { OtpCooldownError } from "@/lib/auth";
+import { OtpCooldownError, type OtpPurpose } from "@/lib/auth";
 
 type OtpErrorOptions = {
   requiresOtp?: boolean;
-  purpose?: "REGISTER" | "LOGIN";
+  purpose?: OtpPurpose;
   email?: string;
   message?: string;
 };
