@@ -1,0 +1,16 @@
+nama,sku,barcode,kategori,satuan,jumlah,stok_minimum,harga_modal,lokasi_kode
+Lampu LED Philips 12W Putih,LMP-PHL-12W,,Lampu,pcs,24,6,28000,RAK-1
+Lampu LED Hannochs 9W Putih,LMP-HNC-9W,,Lampu,pcs,30,8,16500,RAK-1
+Fitting Lampu Plafon Broco,FTG-BRC-01,,Listrik,pcs,20,5,9500,RAK-1
+Kabel HDMI 2 Meter,KBL-HDMI-2M,,Kabel,pcs,12,4,25000,RAK-2
+Kabel RCA 3 Warna 1.5m,KBL-RCA-15,,Kabel,pcs,15,5,11000,RAK-2
+Kabel Roll Listrik 10 Meter,KBL-ROL-10M,,Kabel,pcs,8,3,68000,RAK-2
+Stopkontak Uticon 4 Lubang,STK-UTC-4L,,Listrik,pcs,14,4,32000,RAK-3
+Saklar Tunggal Broco Inbow,SKL-BRC-1G,,Listrik,pcs,25,6,14500,RAK-3
+Steker Arde Broco,STK-ARD-01,,Listrik,pcs,30,10,8500,RAK-3
+MCB Schneider 6A,MCB-SCH-6A,,Listrik,pcs,10,3,52000,RAK-3
+Baterai ABC Alkaline AA Isi 2,BAT-ABC-AA2,,Baterai,pack,20,6,14000,RAK-4
+Baterai ABC Alkaline AAA Isi 2,BAT-ABC-AAA2,,Baterai,pack,18,6,14000,RAK-4
+Isolasi Listrik Nitto Hitam,ISL-NTO-01,,Aksesoris,roll,35,10,7500,RAK-4
+Charger HP Type-C Fast 20W,CHG-TC-20W,,Charger,pcs,10,3,45000,RAK-5
+Antena TV Digital Outdoor,ANT-DIG-OUT,,Antena,unit,6,2,85000,GUDANG

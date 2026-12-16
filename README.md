@@ -188,3 +188,21 @@ pemberitahuan saat offline. Data tetap membutuhkan koneksi.
 - Pengaturan akun & AI pribadi, Bantuan, tema terang/gelap.
 - Tampilan kaca hangat yang responsif untuk desktop dan ponsel.
 - PWA: bisa dipasang di layar utama dan punya halaman offline.
+- Pemulihan akun lewat **Lupa kata sandi?** (OTP email) dengan pencabutan otomatis semua sesi lama.
+
+## Cadangan data (Backup) & Dokumentasi
+
+Buat cadangan database ke folder `backups/` (otomatis memakai `pg_dump` bila tersedia, atau snapshot JSON Prisma):
+
+```bash
+npm run db:backup
+# atau paksa snapshot JSON:
+npm run db:backup -- --json
+```
+
+Dokumentasi proyek lainnya:
+- **[Panduan Pengguna](docs/manual-pengguna.md)** — panduan pemakaian harian untuk pemilik toko & staf.
+- **[Lembar UAT & Serah Terima](docs/uat-checklist.md)** — skenario uji G1–G5 & berita acara serah terima.
+- **[Evaluasi AI](docs/ai-eval.md)** — 20 skenario uji Tanya Stok/Aksi AI & lembar evaluasi 10 nota contoh.
+- **[Template Impor Data Awal](docs/template-data-awal.csv)** — contoh file CSV siap pakai untuk menu Impor Barang.
+- **[Progress Implementasi](docs/progress.md)** & **[Panduan Tim](docs/TEAM.md)**.
