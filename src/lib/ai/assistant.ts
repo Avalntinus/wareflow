@@ -1,3 +1,5 @@
+import { replaceSimpleNumberWords, stripCasualWrappers } from "@/lib/ai/vocabulary";
+
 export type AssistantIntent =
   | "add_product"
   | "stock_out"
@@ -19,7 +21,8 @@ export type ParsedCommand =
   | { kind: "action"; intent: AssistantIntent; args: Record<string, unknown> }
   | { kind: "clarify"; reply: string; quickReplies?: string[] };
 
-const UNIT_WORDS = "pcs|buah|box|dus|roll|meter|pack|set|unit|lembar|botol|batang|bungkus|lusin|pasang|kg|gram|liter";
+const UNIT_WORDS =
+  "pcs|pc|buah|bh|biji|bj|box|boks|kotak|dus|dos|kardus|karton|roll|rol|gulung|meter|mtr|pack|pak|bungkus|bks|sachet|set|unit|lembar|lbr|botol|btl|batang|btg|lusin|lsn|kodi|pasang|psg|kg|gram|gr|liter|ltr|kaleng|klg|tube|strip|kantong";
 
 function tidy(value: string) {
   return value.replace(/\s+/g, " ").replace(/^[\s,.;:]+|[\s,.;:]+$/g, "").trim();
@@ -53,28 +56,36 @@ export function parseIndonesianAmount(raw?: string) {
 }
 
 function parseAddProduct(text: string): ParsedCommand {
-  let rest = tidy(text.replace(/^(?:tolong\s+)?(?:tambah(?:kan)?|masukkan|catat|buat(?:kan)?)\b/i, ""));
-  rest = rest.replace(/^(?:barang|produk)(?:\s+baru)?\s+/i, "");
+  let rest = tidy(
+    text.replace(/^(?:tambah(?:kan|in)?|masukk?an|masukin|input(?:kan)?|catat(?:kan)?|buat(?:kan)?|bikin(?:in)?|daftar(?:kan|in)?|add)\b/i, ""),
+  );
+  rest = rest.replace(/^(?:barang|produk|item)(?:\s+baru)?\s+/i, "");
 
-  const category = cut(rest, /\bkategori\s+(.+?)(?=\s+(?:stok|harga|satuan|unit|minimum|min|lokasi|di|sku)\b|$)/i);
+  const category = cut(
+    rest,
+    /\b(?:kategori|jenis|kelompok)\s+(.+?)(?=\s+(?:stok|harga|modal|hpp|hrg|satuan|unit|minimum|min|batas|lokasi|di|ke|sku|kode)\b|$)/i,
+  );
   rest = category.text;
-  const minimum = cut(rest, /\b(?:stok\s+)?(?:minimum|min)\s+(\d+)\b/i);
+  const minimum = cut(rest, /\b(?:(?:stok|batas)\s+)?(?:minimum|min)\s+(\d+)\b/i);
   rest = minimum.text;
-  const stockExplicit = cut(rest, /\bstok(?:\s+awal)?\s+(\d+)(?:\s+(?:pcs|buah|box|dus|roll|meter|pack|set|unit))?\b/i);
+  const stockExplicit = cut(rest, new RegExp(`\\bstok(?:\\s+awal)?\\s+(\\d+)(?:\\s+(?:${UNIT_WORDS}))?\\b`, "i"));
   rest = stockExplicit.text;
-  const cost = cut(rest, /\bharga(?:\s+(?:modal|beli|satuan))?\s+(?:rp\.?\s*)?([\d.,]+(?:juta|jt|ribu|rb|k)?)\b/i);
+  const cost = cut(
+    rest,
+    /\b(?:harga(?:\s+(?:modal|beli|satuan))?|modal|hpp|hrg)\s+(?:rp\.?\s*)?([\d.,]+(?:juta|jt|ribu|rb|k)?)\b/i,
+  );
   rest = cost.text;
-  const unitExplicit = cut(rest, /\b(?:satuan|unit)\s+([a-zA-Z]+)\b/i);
+  const unitExplicit = cut(rest, /\b(?:satuan|unit|kemasan)\s+([a-zA-Z]+)\b/i);
   rest = unitExplicit.text;
-  const sku = cut(rest, /\bsku\s+([\w-]+)\b/i);
+  const sku = cut(rest, /\b(?:sku|kode(?:\s+barang)?)\s+([\w-]+)\b/i);
   rest = sku.text;
-  const location = cut(rest, /\b(?:lokasi|di|ke)\s+(rak[\s-]?\d+|gudang|[\w-]+)\b/i);
+  const location = cut(rest, /\b(?:lokasi|di|ke|rak\s*di)\s+(rak[\s-]?\d+|gudang|[\w-]+)\b/i);
   rest = location.text;
 
   let stockValue = parseIndonesianAmount(stockExplicit.value);
   let unitValue = unitExplicit.value;
 
-  // Dukung pola alami seperti "tambah barang Lampu LED 5 pcs" tanpa kata "stok"
+  // Dukung pola alami seperti "tambah barang Lampu LED 5 pcs" atau "masukin kabel 10 roll"
   if (stockValue === undefined) {
     const qtyWithUnit = cut(rest, new RegExp(`\\b(\\d+)\\s+(${UNIT_WORDS})\\b`, "i"));
     if (qtyWithUnit.match) {
@@ -110,10 +121,15 @@ function parseAddProduct(text: string): ParsedCommand {
 }
 
 function parseStockOut(text: string): ParsedCommand {
-  let rest = tidy(text.replace(/^(?:tolong\s+)?(?:keluar(?:kan)?|kurangi|ambil|pakai|terjual|jual)\b/i, ""));
-  rest = rest.replace(/^stok\s+/i, "");
+  let rest = tidy(
+    text.replace(
+      /^(?:keluar(?:kan|in)?|kurang(?:i|in)|potong|ambil(?:in)?|pakai|pake|dipakai|dipake|terjual|kejual|jual|laku)\b/i,
+      "",
+    ),
+  );
+  rest = rest.replace(/^(?:stok|barang)\s+/i, "");
 
-  const reason = cut(rest, /\b(?:alasan|karena|buat|untuk)\s+(.+)$/i);
+  const reason = cut(rest, /\b(?:alasan|karena|buat|untuk|soalnya)\s+(.+)$/i);
   rest = reason.text;
   const location = cut(rest, /\b(?:dari|di)\s+(rak[\s-]?\d+|gudang|[\w-]+(?:\s+\d+)?)\s*$/i);
   rest = location.text;
@@ -134,19 +150,26 @@ function parseStockOut(text: string): ParsedCommand {
     return { kind: "clarify", reply: `Berapa jumlah ${name} yang mau dikeluarkan?` };
   }
 
+  const defaultReason = /\b(terjual|kejual|jual|laku)\b/i.test(text) ? "Terjual" : "Barang keluar";
   return {
     kind: "action",
     intent: "stock_out",
-    args: { product: name, quantity: amount, location: location.value, reason: reason.value ?? "Barang keluar" },
+    args: { product: name, quantity: amount, location: location.value, reason: reason.value ?? defaultReason },
   };
 }
 
 function parseStockIn(text: string): ParsedCommand {
   let rest = tidy(
-    text.replace(/^(?:tolong\s+)?(?:(?:tambah(?:kan)?|masukkan)\s+stok|stok\s+masuk|restok|restock)\b/i, ""),
+    text.replace(
+      /^(?:(?:tambah(?:kan|in)?|masukk?an|masukin|nambah|isi(?:in)?|top\s*up|topup)\s+stok|(?:stok|barang)\s+masuk|restok|restock|kulak(?:an)?|datang(?:\s+stok)?)\b/i,
+      "",
+    ),
   );
 
-  const cost = cut(rest, /\bharga(?:\s+(?:modal|beli|satuan))?\s+(?:rp\.?\s*)?([\d.,]+(?:juta|jt|ribu|rb|k)?)\b/i);
+  const cost = cut(
+    rest,
+    /\b(?:harga(?:\s+(?:modal|beli|satuan))?|modal|hpp|hrg)\s+(?:rp\.?\s*)?([\d.,]+(?:juta|jt|ribu|rb|k)?)\b/i,
+  );
   rest = cost.text;
   const location = cut(rest, /\b(?:di|ke|lokasi)\s+(rak[\s-]?\d+|gudang|[\w-]+(?:\s+\d+)?)\s*$/i);
   rest = location.text;
@@ -176,18 +199,25 @@ function parseStockIn(text: string): ParsedCommand {
 
 function parseSetStock(text: string): ParsedCommand {
   let rest = tidy(
-    text.replace(/^(?:tolong\s+)?(?:(?:ubah|ganti|update|edit|set|atur|koreksi|sesuaikan)\s+stok|stok)\b/i, ""),
+    text.replace(
+      /^(?:(?:ubah(?:in)?|ganti(?:in)?|update|edit|set|atur|koreksi|sesuaikan|samakan|benerin|perbaiki)\s+stok|(?:sisa\s+)?stok|opname(?:\s+stok)?)\b/i,
+      "",
+    ),
   );
   rest = rest.replace(/^(?:barang|produk)\s+/i, "");
 
-  const reason = cut(rest, /\b(?:alasan|karena)\s+(.+)$/i);
+  const reason = cut(rest, /\b(?:alasan|karena|soalnya)\s+(.+)$/i);
   rest = reason.text;
-  const location = cut(rest, /\b(?:di|lokasi)\s+(rak[\s-]?\d+|gudang|[\w-]+(?:\s+\d+)?)(?=\s+(?:jadi|ke|menjadi|sekarang|=|:|\d)|$)/i);
+  const location = cut(
+    rest,
+    /\b(?:di|lokasi)\s+(rak[\s-]?\d+|gudang|[\w-]+(?:\s+\d+)?)(?=\s+(?:jadi|jd|jdi|ke|menjadi|sekarang|tinggal|sisa|=|:|\d)|$)/i,
+  );
   rest = location.text;
 
-  const targetMatch = rest.match(/\b(?:jadi|ke|menjadi|sekarang)\s+(\d+)(?:\s+[a-zA-Z]+)?\s*$/i)
-    ?? rest.match(/[=:]\s*(\d+)(?:\s+[a-zA-Z]+)?\s*$/)
-    ?? rest.match(/\s+(\d+)(?:\s+(?:pcs|buah|box|dus|roll|meter|pack|set|unit))?\s*$/i);
+  const targetMatch =
+    rest.match(new RegExp(`\\b(?:jadi|jd|jdi|ke|menjadi|sekarang|tinggal|sisa)\\s+(\\d+)(?:\\s+(?:${UNIT_WORDS}))?\\s*$`, "i")) ??
+    rest.match(new RegExp(`[=:]\\s*(\\d+)(?:\\s+(?:${UNIT_WORDS}))?\\s*$`, "i")) ??
+    rest.match(new RegExp(`\\s+(\\d+)(?:\\s+(?:${UNIT_WORDS}))?\\s*$`, "i"));
 
   if (!targetMatch || targetMatch.index === undefined) {
     return {
@@ -218,8 +248,10 @@ function parseSetStock(text: string): ParsedCommand {
 }
 
 function parseMoveStock(text: string): ParsedCommand {
-  let rest = tidy(text.replace(/^(?:tolong\s+)?pindah(?:kan)?\b/i, ""));
-  rest = rest.replace(/^stok\s+/i, "");
+  let rest = tidy(
+    text.replace(/^(?:pindah(?:kan|in)?|geser(?:in)?|taruh|taro|alihkan|mutasi(?:kan)?|transfer)\b/i, ""),
+  );
+  rest = rest.replace(/^(?:stok|barang)\s+/i, "");
 
   const toMatch = cut(rest, /\bke\s+(rak[\s-]?\d+|gudang|[\w-]+(?:\s+\d+)?)(?=\s+(?:dari|karena|alasan)|$)/i);
   rest = toMatch.text;
@@ -245,7 +277,7 @@ function parseMoveStock(text: string): ParsedCommand {
     return { kind: "clarify", reply: `Berapa jumlah ${product} yang mau dipindahkan?` };
   }
   if (!toMatch.value) {
-    return { kind: "clarify", reply: `Mau dipindahkan ke lokasi mana? Contoh: ke Rak 1 atau ke Gudang.` };
+    return { kind: "clarify", reply: "Mau dipindahkan ke lokasi mana? Contoh: ke Rak 1 atau ke Gudang." };
   }
 
   return {
@@ -262,8 +294,8 @@ function parseMoveStock(text: string): ParsedCommand {
 }
 
 function parseArchiveProduct(text: string): ParsedCommand {
-  let rest = tidy(text.replace(/^(?:tolong\s+)?(?:hapus(?:kan)?|arsip(?:kan)?)\b/i, ""));
-  rest = rest.replace(/^(?:barang|produk)\s+/i, "");
+  let rest = tidy(text.replace(/^(?:hapus(?:kan|in)?|buang|arsip(?:kan|in)?|nonaktifkan|delete|remove)\b/i, ""));
+  rest = rest.replace(/^(?:barang|produk|item)\s+/i, "");
   const product = tidy(rest);
   if (!product) {
     return { kind: "clarify", reply: "Barang mana yang mau diarsipkan/dihapus? Sebutkan nama atau SKU-nya." };
@@ -272,10 +304,17 @@ function parseArchiveProduct(text: string): ParsedCommand {
 }
 
 function parseEditProduct(text: string): ParsedCommand {
-  let rest = tidy(text.replace(/^(?:tolong\s+)?(?:edit|ubah|ganti|update|set|atur)\b/i, ""));
+  let rest = tidy(
+    text.replace(
+      /^(?:edit|ubah(?:in)?|ganti(?:in)?|update|set|atur|benerin|perbaiki|revisi|koreksi|naikk?an|naikin|turunk?an|turunin)\b/i,
+      "",
+    ),
+  );
   rest = rest.replace(/^(?:barang|produk)\s+/i, "");
 
-  const field = rest.match(/\b(nama|kategori|satuan|unit|sku|harga(?:\s+(?:modal|beli|satuan))?|stok\s+minimum|stok\s+min|minimum|min)\b/i);
+  const field = rest.match(
+    /\b(nama(?:nya)?|kategori|jenis|kelompok|satuan|unit|kemasan|sku|kode(?:\s+barang)?|harga(?:\s+(?:modal|beli|satuan))?|modal|hpp|hrg|biaya|(?:stok|batas)\s+(?:minimum|min|aman)|minimum|min)\b/i,
+  );
   if (!field || field.index === undefined) {
     return {
       kind: "clarify",
@@ -286,15 +325,17 @@ function parseEditProduct(text: string): ParsedCommand {
 
   let product = tidy(rest.slice(0, field.index));
   const tail = rest.slice(field.index + field[0].length);
-  const valueMatch = tail.match(/\b(?:jadi|ke|menjadi)\s+(.+)$/i);
+  const valueMatch = tail.match(/\b(?:jadi|jd|jdi|ke|menjadi)\s+(.+)$/i);
+  const key = field[1].toLowerCase();
+  const isPriceField = key.startsWith("harga") || key === "modal" || key === "hpp" || key === "hrg" || key === "biaya";
+
   let value = "";
   if (valueMatch && valueMatch.index !== undefined) {
-    // Dukung dua urutan: "ubah <barang> harga jadi X" dan "ubah harga <barang> jadi X".
     const before = tidy(tail.slice(0, valueMatch.index));
     if (!product && before) product = before;
     value = tidy(valueMatch[1].replace(/^[=:]\s*/, ""));
-  } else if (field[1].toLowerCase().startsWith("harga") && !product) {
-    // Dukung pola singkat: "ubah harga Lampu LED 25rb"
+  } else if (isPriceField && !product) {
+    // Dukung pola singkat: "ubah harga Lampu LED 25rb" atau "naikin harga kabel 30k"
     const trailingPrice = tail.match(/^(.*?)\s+(?:rp\.?\s*)?([\d.,]+(?:juta|jt|ribu|rb|k)?)\s*$/i);
     if (trailingPrice) {
       product = tidy(trailingPrice[1]);
@@ -309,13 +350,12 @@ function parseEditProduct(text: string): ParsedCommand {
   if (!product) return { kind: "clarify", reply: "Barang mana yang mau diubah? Sebutkan nama atau SKU-nya." };
   if (!value) return { kind: "clarify", reply: `Nilai baru untuk ${product} apa?` };
 
-  const key = field[1].toLowerCase();
   let fields: Record<string, unknown>;
-  if (key === "nama") fields = { name: value };
-  else if (key === "kategori") fields = { category: value };
-  else if (key === "satuan" || key === "unit") fields = { unit: value };
-  else if (key === "sku") fields = { sku: value };
-  else if (key.startsWith("harga")) {
+  if (key.startsWith("nama")) fields = { name: value };
+  else if (key === "kategori" || key === "jenis" || key === "kelompok") fields = { category: value };
+  else if (key === "satuan" || key === "unit" || key === "kemasan") fields = { unit: value };
+  else if (key === "sku" || key.startsWith("kode")) fields = { sku: value };
+  else if (isPriceField) {
     const cost = parseIndonesianAmount(value);
     if (cost === undefined) return { kind: "clarify", reply: "Harga modalnya harus berupa angka, contoh 15000 atau 15rb." };
     fields = { cost };
@@ -329,32 +369,69 @@ function parseEditProduct(text: string): ParsedCommand {
 }
 
 function parseRecategorize(text: string): ParsedCommand {
-  const scope = /\b(semua|seluruh|semuanya)\b/i.test(text) ? "semua" : "umum";
+  const scope = /\b(semua|seluruh|semuanya|all)\b/i.test(text) ? "semua" : "umum";
   return { kind: "action", intent: "recategorize", args: { scope } };
 }
 
 /** Null berarti bukan perintah aksi lokal; biarkan alur Asisten/pencarian menangani. */
 export function parseLocalCommand(message: string): ParsedCommand | null {
-  const text = tidy(message.replace(/^(?:tolong|mohon|bisa)\s+/i, ""));
+  const stripped = stripCasualWrappers(message);
+  const text = tidy(replaceSimpleNumberWords(stripped));
   if (!text) return null;
-  if (/^(?:catat|tambah(?:kan)?)\s+pembelian\b/i.test(text)) return null;
-  if (/^(?:kategorikan|kelompokkan|rapikan|golongkan)\b/i.test(text)) return parseRecategorize(text);
+  if (/^(?:catat|tambah(?:kan|in)?)\s+pembelian\b/i.test(text)) return null;
+  if (/^(?:kategorikan|kelompokkan|rapikan|golongkan|klasifikasikan|bereskan\s+kategori)\b/i.test(text)) {
+    return parseRecategorize(text);
+  }
 
-  if (/^pindah(?:kan)?\b/i.test(text)) return parseMoveStock(text);
-  if (/^(?:hapus(?:kan)?|arsip(?:kan)?)\b/i.test(text)) return parseArchiveProduct(text);
-  if (/^(?:(?:ubah|ganti|update|edit|set|atur|koreksi|sesuaikan)\s+stok(?!\s+(?:minimum|min)\b)|stok\s+.+\s+(?:jadi|sekarang|menjadi)\s+\d)/i.test(text)) {
+  if (/^(?:pindah(?:kan|in)?|geser(?:in)?|taruh|taro|alihkan|mutasi(?:kan)?|transfer)\b/i.test(text)) {
+    return parseMoveStock(text);
+  }
+  if (/^(?:hapus(?:kan|in)?|buang|arsip(?:kan|in)?|nonaktifkan|delete|remove)\b/i.test(text)) {
+    return parseArchiveProduct(text);
+  }
+  if (
+    /^(?:(?:ubah(?:in)?|ganti(?:in)?|update|edit|set|atur|koreksi|sesuaikan|samakan|benerin|perbaiki)\s+stok(?!\s+(?:minimum|min|aman)\b)|opname(?:\s+stok)?\b|(?:sisa\s+)?stok\s+.+\s+(?:jadi|jd|jdi|sekarang|menjadi|tinggal)\s+\d)/i.test(
+      text,
+    )
+  ) {
     return parseSetStock(text);
   }
-  if (/^(?:(?:tambah(?:kan)?|masukkan)\s+stok|stok\s+masuk|restok|restock)\b/i.test(text)) return parseStockIn(text);
-  if (/^(?:tambah(?:kan)?|masukkan|catat|buat(?:kan)?)\b/i.test(text)) return parseAddProduct(text);
-  if (/^(?:keluar(?:kan)?|kurangi|ambil|pakai|terjual|jual)\b/i.test(text)) return parseStockOut(text);
-  if (/^(?:edit|ubah|ganti|update|set|atur)\b/i.test(text)) return parseEditProduct(text);
-  if (/^harga(?:\s+modal)?\s+.+\s+(?:jadi|ke|menjadi)\s+/i.test(text)) return parseEditProduct(`ubah ${text}`);
+  if (
+    /^(?:(?:tambah(?:kan|in)?|masukk?an|masukin|nambah|isi(?:in)?|top\s*up|topup)\s+stok|(?:stok|barang)\s+masuk|restok|restock|kulak(?:an)?|datang(?:\s+stok)?)\b/i.test(
+      text,
+    )
+  ) {
+    return parseStockIn(text);
+  }
+  if (
+    /^(?:tambah(?:kan|in)?|masukk?an|masukin|input(?:kan)?|catat(?:kan)?|buat(?:kan)?|bikin(?:in)?|daftar(?:kan|in)?|add)\b/i.test(
+      text,
+    )
+  ) {
+    return parseAddProduct(text);
+  }
+  if (
+    /^(?:keluar(?:kan|in)?|kurang(?:i|in)|potong|ambil(?:in)?|pakai|pake|dipakai|dipake|terjual|kejual|jual|laku)\b/i.test(
+      text,
+    )
+  ) {
+    return parseStockOut(text);
+  }
+  if (
+    /^(?:edit|ubah(?:in)?|ganti(?:in)?|update|set|atur|benerin|perbaiki|revisi|koreksi|naikk?an|naikin|turunk?an|turunin)\b/i.test(
+      text,
+    )
+  ) {
+    return parseEditProduct(text);
+  }
+  if (/^(?:harga(?:\s+(?:modal|beli))?|modal|hpp|hrg)\s+.+\s+(?:jadi|jd|jdi|ke|menjadi)\s+/i.test(text)) {
+    return parseEditProduct(`ubah ${text}`);
+  }
   return null;
 }
 
 export function looksLikeAction(message: string) {
-  return /\b(tambah|tambahkan|masukkan|buat|keluarkan|keluar|kurangi|ambil|pakai|terjual|jual|restok|restock|edit|ubah|ganti|update|set|atur|koreksi|pindah|pindahkan|hapus|arsip|arsipkan|kategorikan|kelompokkan|rapikan|golongkan)\b/i.test(
+  return /\b(tambah|tambahkan|tambahin|masukkan|masukin|input|buat|bikin|bikinin|daftarkan|daftarin|keluarkan|keluarin|keluar|kurangi|kurangin|potong|ambil|ambilin|pakai|pake|terjual|kejual|jual|laku|restok|restock|kulak|kulakan|edit|ubah|ubahin|ganti|gantiin|update|set|atur|koreksi|sesuaikan|samakan|benerin|revisi|naikkan|naikin|turunkan|turunin|opname|pindah|pindahkan|pindahin|geser|geserin|taruh|taro|alihkan|mutasi|transfer|hapus|hapuskan|hapusin|buang|arsip|arsipkan|arsipin|nonaktifkan|kategorikan|kelompokkan|rapikan|golongkan|klasifikasikan)\b/i.test(
     message,
   );
 }

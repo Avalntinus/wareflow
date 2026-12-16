@@ -6,30 +6,40 @@ export type CategoryGuess = {
 const RULES: { category: string; keywords: string[] }[] = [
   {
     category: "Kabel",
-    keywords: ["kabel", "hdmi", "usb", "lan", "coax", "fiber", "optik", "konektor", "jack", "terminal", "patch"],
+    keywords: [
+      "kabel", "kbl", "hdmi", "usb", "lan", "utp", "rca", "aux", "coax", "fiber",
+      "optik", "konektor", "jack", "patch", "roll listrik",
+    ],
   },
   {
     category: "Lampu",
-    keywords: ["lampu", "led", "bohlam", "neon", "downlight", "spotlight", "strip", "sorot"],
+    keywords: [
+      "lampu", "led", "bohlam", "bolam", "dop", "neon", "downlight", "spotlight",
+      "strip", "sorot", "senter", "emergency", "piting", "fitting",
+    ],
   },
   {
     category: "Elektrikal",
     keywords: [
-      "charger",
-      "adaptor",
-      "adapter",
-      "stopkontak",
-      "stop kontak",
-      "saklar",
-      "baterai",
-      "batere",
-      "listrik",
-      "mcb",
-      "sekring",
-      "fitting",
-      "colokan",
-      "power",
-      "inverter",
+      "charger", "casan", "cesan", "adaptor", "adapter", "powerbank",
+      "stopkontak", "stop kontak", "steker", "stekker", "colokan", "terminal",
+      "saklar", "sakelar", "cetekan", "baterai", "batere", "batre", "batrei",
+      "listrik", "mcb", "sekring", "sikring", "fuse", "power", "inverter", "stabilizer", "stavolt",
+      "isolasi", "solasi", "antena", "stb", "set top box", "remote", "remot",
+    ],
+  },
+  {
+    category: "Audio & Komputer",
+    keywords: [
+      "speaker", "spiker", "headset", "hetset", "earphone", "tws", "mic", "mikrofon",
+      "flashdisk", "memori", "microsd", "mouse", "keyboard", "router", "modem", "wifi", "webcam",
+    ],
+  },
+  {
+    category: "Elektronik Rumah",
+    keywords: [
+      "kipas", "fan", "setrika", "gosokan", "magic com", "rice cooker", "blender",
+      "dispenser", "kompor", "teko", "mixer", "oven", "microwave",
     ],
   },
   {
@@ -42,7 +52,11 @@ const RULES: { category: string; keywords: string[] }[] = [
   },
   {
     category: "Perkakas",
-    keywords: ["baut", "paku", "sekrup", "obeng", "tang", "bor", "gergaji", "meteran", "lem", "palu", "kunci inggris"],
+    keywords: [
+      "baut", "mur", "paku", "sekrup", "skrup", "obeng", "tang", "bor", "gergaji",
+      "meteran", "lem", "palu", "kunci inggris", "solder", "timah", "tenol",
+      "multimeter", "avometer", "tespen", "testpen", "cutter", "klem", "ties",
+    ],
   },
   {
     category: "Makanan",

@@ -7,14 +7,16 @@ import { assertAiQuota } from "@/lib/ai/quota";
 import { OWNER_ONLY_INTENTS, parseLocalCommand } from "@/lib/ai/assistant";
 import { matchLocation, resolveAssistantBatch, resolveAssistantPlan } from "@/lib/ai/assistant-service";
 import { type ChatHistoryItem, planOrAnswerWithAi } from "@/lib/ai/assistant-ai";
+import { scoreTokenAgainstWords } from "@/lib/ai/vocabulary";
 import { canManage } from "@/lib/audit";
 
 const STOP_WORDS = new Set([
-  "ada", "apa", "apakah", "berapa", "bagaimana", "barang", "barangnya", "bisa", "dengan",
+  "ada", "apa", "apakah", "berapa", "bagaimana", "gimana", "barang", "barangnya", "produk", "bisa", "dengan",
   "di", "dimana", "mana", "dan", "dari", "itu", "ini", "jumlah", "ke", "kita", "lokasi",
-  "mau", "nya", "saya", "sedang", "sekitar", "stok", "stoknya", "tersedia", "tidak",
-  "untuk", "yang", "gudang", "rak", "toko", "masih", "cari", "carikan", "tampilkan",
-  "saja", "aja", "dong", "tolong", "cek", "lihat",
+  "mau", "nya", "saya", "aku", "gue", "sedang", "sekitar", "stok", "stoknya", "tersedia", "tidak", "ga", "gak", "enggak",
+  "untuk", "buat", "yang", "yg", "gudang", "rak", "toko", "masih", "cari", "carikan", "cariin", "tampilkan", "tunjukin",
+  "saja", "aja", "dong", "donk", "tolong", "bantu", "bantuin", "cek", "cekin", "lihat", "liat", "ya", "yah", "nih", "deh", "sih",
+  "berapaan", "harganya", "harga", "posisi", "tempat", "taruh", "simpan", "disimpan", "ditaruh",
 ]);
 
 type ProductRow = {
@@ -79,14 +81,20 @@ function scoreProduct(product: ProductRow, question: string, tokens: string[]) {
     .map((level) => `${level.location.name} ${level.location.code}`)
     .join(" ")
     .toLowerCase();
+  const searchable = `${name} ${sku} ${category} ${aliasText}`.replace(/[^a-z0-9\s-]/g, " ");
+  const targetWords = searchable.split(/\s+/).filter(Boolean);
 
   let score = 0;
   if (question.length > 2 && name.includes(question)) score += 12;
   for (const token of tokens) {
-    if (name.includes(token)) score += 5;
-    if (sku.includes(token)) score += 5;
-    if (category.includes(token)) score += 3;
-    if (aliasText.includes(token)) score += 3;
+    if (name.includes(token)) score += 6;
+    else if (sku.includes(token)) score += 6;
+    else if (aliasText.includes(token)) score += 5;
+    else if (category.includes(token)) score += 3;
+    else {
+      const fuzzy = scoreTokenAgainstWords(token, searchable, targetWords);
+      if (fuzzy > 0) score += fuzzy;
+    }
     if (locationText.includes(token)) score += 1;
   }
   return score;
@@ -100,7 +108,7 @@ function tryLocalAnalyticalQuery(
 ) {
   const lower = question.toLowerCase();
 
-  if (/\b(habis|kosong|stok\s*0|stok\s*nol)\b/.test(lower)) {
+  if (/\b(habis|kosong|stok\s*0|stok\s*nol|sold\s*out|out\s*of\s*stock|(?:ga|gak|tidak)\s+ada\s+stok)\b/.test(lower)) {
     const empty = products.filter((p) => p.stockLevels.reduce((s, l) => s + l.quantity, 0) === 0);
     const cards = empty.slice(0, 6).map(toCard);
     return {
@@ -111,7 +119,7 @@ function tryLocalAnalyticalQuery(
     };
   }
 
-  if (/\b(menipis|hampir\s+habis|restok|restock|perlu\s+beli|stok\s+rendah|stok\s+kecil)\b/.test(lower)) {
+  if (/\b(menipis|tipis|dikit|sedikit|hampir\s+habis|mau\s+habis|sekarat|perlu\s+beli|harus\s+beli|daftar\s+belanja|stok\s+rendah|stok\s+kecil|kritis|warning)\b/.test(lower)) {
     const low = products.filter((p) => {
       const stock = p.stockLevels.reduce((s, l) => s + l.quantity, 0);
       return stock <= p.minStock;
@@ -125,7 +133,7 @@ function tryLocalAnalyticalQuery(
     };
   }
 
-  if (/\b(total\s+nilai|nilai\s+(?:stok|inventaris|persediaan)|ringkasan|berapa\s+total)\b/.test(lower)) {
+  if (/\b(total\s+nilai|nilai\s+(?:stok|inventaris|persediaan)|total\s+modal|aset|ringkasan|rekap|summary|berapa\s+total|berapa\s+jenis)\b/.test(lower)) {
     const totalUnits = products.reduce((s, p) => s + p.stockLevels.reduce((ls, l) => ls + l.quantity, 0), 0);
     const lowCount = products.filter((p) => p.stockLevels.reduce((s, l) => s + l.quantity, 0) <= p.minStock).length;
     const totalValue = products.reduce(
@@ -140,7 +148,63 @@ function tryLocalAnalyticalQuery(
     };
   }
 
-  const locMatch = lower.match(/\b(?:di|isi|lokasi)\s+(rak[\s-]?\d+|gudang)\b/i);
+  if (/\b(paling\s+mahal|termahal)\b/.test(lower)) {
+    if (!canViewCost) {
+      return { answer: "Informasi harga modal hanya tersedia untuk pemilik toko.", cards: [] };
+    }
+    const sorted = [...products].sort((a, b) => effectiveCost(b) - effectiveCost(a)).slice(0, 5);
+    return {
+      answer: sorted.length
+        ? `Barang dengan harga modal tertinggi: ${sorted[0].name} (${rupiah(effectiveCost(sorted[0]))}).`
+        : "Belum ada data barang.",
+      cards: sorted.map(toCard),
+    };
+  }
+
+  if (/\b(paling\s+murah|termurah)\b/.test(lower)) {
+    if (!canViewCost) {
+      return { answer: "Informasi harga modal hanya tersedia untuk pemilik toko.", cards: [] };
+    }
+    const priced = products.filter((p) => effectiveCost(p) > 0).sort((a, b) => effectiveCost(a) - effectiveCost(b)).slice(0, 5);
+    return {
+      answer: priced.length
+        ? `Barang dengan harga modal terendah: ${priced[0].name} (${rupiah(effectiveCost(priced[0]))}).`
+        : "Belum ada barang yang memiliki harga modal.",
+      cards: priced.map(toCard),
+    };
+  }
+
+  if (/\b(stok\s+terbanyak|paling\s+banyak\s+stok|stok\s+paling\s+banyak)\b/.test(lower)) {
+    const sorted = [...products]
+      .sort((a, b) => b.stockLevels.reduce((s, l) => s + l.quantity, 0) - a.stockLevels.reduce((s, l) => s + l.quantity, 0))
+      .slice(0, 5);
+    const topQty = sorted[0]?.stockLevels.reduce((s, l) => s + l.quantity, 0) ?? 0;
+    return {
+      answer: sorted.length
+        ? `Barang dengan stok terbanyak saat ini: ${sorted[0].name} (${topQty} ${sorted[0].unit}).`
+        : "Belum ada data barang.",
+      cards: sorted.map(toCard),
+    };
+  }
+
+  if (/\b(daftar\s+lokasi|semua\s+lokasi|ada\s+rak\s+apa|daftar\s+rak)\b/.test(lower)) {
+    const names = locations.map((l) => `${l.name} (${l.code})`).join(", ");
+    return {
+      answer: locations.length ? `Lokasi yang tersedia: ${names}.` : "Belum ada lokasi terdaftar.",
+      cards: [],
+    };
+  }
+
+  if (/\b(semua\s+barang|daftar\s+barang|list\s+barang)\b/.test(lower)) {
+    return {
+      answer: products.length
+        ? `Saat ini ada ${products.length} jenis barang aktif${products.length > 6 ? " (menampilkan 6 pertama)" : ""}.`
+        : "Belum ada barang terdaftar.",
+      cards: products.slice(0, 6).map(toCard),
+    };
+  }
+
+  const locMatch = lower.match(/\b(?:di|isi|lokasi|dalam)\s+(rak[\s-]?(?:\d+|satu|dua|tiga|empat|lima)|gudang)\b/i);
   if (locMatch) {
     const location = matchLocation(locations, locMatch[1]);
     if (location) {
@@ -238,6 +302,7 @@ export async function POST(request: Request) {
           unit: product.unit,
           minStock: product.minStock,
           cost: isOwner ? effectiveCost(product) : 0,
+          aliases: product.aliases,
           category: product.category,
           stockLevels: product.stockLevels,
         }));

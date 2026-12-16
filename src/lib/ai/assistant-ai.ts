@@ -3,6 +3,7 @@ import type { AssistantIntent } from "@/lib/ai/assistant";
 import { generateText } from "@/lib/ai/provider";
 import { DEFAULT_AI_MODEL } from "@/lib/ai/models";
 import { sanitizeCategory } from "@/lib/ai/categories";
+import { GEMINI_SLANG_HINT } from "@/lib/ai/vocabulary";
 
 export type PlannerProduct = {
   id: string;
@@ -11,6 +12,7 @@ export type PlannerProduct = {
   unit: string;
   minStock: number;
   cost: number;
+  aliases?: string;
   category?: { name: string } | null;
   stockLevels: { quantity: number; location: { code: string; name: string } }[];
 };
@@ -86,6 +88,7 @@ export async function planOrAnswerWithAi(
       unit: product.unit,
       stock,
       minStock: product.minStock,
+      ...(product.aliases && product.aliases !== "[]" ? { aliases: product.aliases } : {}),
       ...(canManage ? { cost: product.cost } : {}),
       locations: product.stockLevels
         .filter((level) => level.quantity > 0)
@@ -137,7 +140,8 @@ ${allowedIntentsText}
 Aturan penting:
 - Gunakan productId persis dari katalog jika cocok. Gunakan locationCode persis dari daftar lokasi (contoh: "RAK-1", "GUDANG").
 - Bedakan dengan teliti: "ubah/set/koreksi stok jadi 10" -> set_stock (quantity=10); "tambah stok 10" -> stock_in (quantity=10); "kurangi/keluarkan/terjual 2" -> stock_out (quantity=2); "pindah 5 dari A ke B" -> move_stock.
-- Pahami format angka Indonesia: 25rb / 25k / 25.000 = 25000; 1,5jt = 1500000.
+- Pahami format angka Indonesia: 25rb / 25k / 25.000 = 25000; 1,5jt = 1500000; selusin = 12; sekodi = 20.
+- Pahami typo ringan, singkatan WhatsApp, dan bahasa santai toko elektronik. ${GEMINI_SLANG_HINT}
 - Manfaatkan riwayat chat untuk memahami jawaban lanjutan (misalnya pengguna baru menjawab nama barang atau lokasi dari pertanyaan sebelumnya).
 - Jangan pernah mengarang produk atau lokasi yang tidak ada di data (kecuali nama barang baru untuk add_product).
 - Semua teks balasan wajib Bahasa Indonesia yang ramah dan ringkas.

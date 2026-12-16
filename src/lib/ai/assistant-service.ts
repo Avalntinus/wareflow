@@ -3,6 +3,7 @@ import type { AssistantIntent, ParsedCommand } from "@/lib/ai/assistant";
 import type { AiCredentials } from "@/lib/ai/credentials";
 import { guessCategory, sanitizeCategory } from "@/lib/ai/categories";
 import { type AiPlan, suggestCategoriesWithAi, suggestCategoryWithAi } from "@/lib/ai/assistant-ai";
+import { replaceSimpleNumberWords, scoreTokenAgainstWords } from "@/lib/ai/vocabulary";
 
 export type AssistantAction = {
   intent: AssistantIntent;
@@ -27,6 +28,7 @@ type ProductRow = {
   minStock: number;
   cost: number;
   normalizedName: string;
+  aliases?: string;
   category: { name: string } | null;
   purchaseItems: { quantity: number; unitCost: number }[];
   stockLevels: { quantity: number; location: { code: string; name: string } }[];
@@ -82,8 +84,9 @@ function defaults(locations: LocationRow[]) {
 }
 
 export function matchLocation(locations: LocationRow[], ref: string) {
-  const target = ref.toLowerCase().trim();
-  const compact = compactLocationKey(ref);
+  const normalizedRef = replaceSimpleNumberWords(ref);
+  const target = normalizedRef.toLowerCase().trim();
+  const compact = compactLocationKey(normalizedRef);
   if (!compact) return undefined;
   return locations.find(
     (location) =>
@@ -118,15 +121,20 @@ function resolveProduct(products: ProductRow[], ref: string): ProductResolution 
   const tokens = target.split(" ").filter((token) => token.length > 1);
   const scored = products
     .map((product) => {
-      const haystack = normalizeKey(`${product.name} ${product.sku ?? ""}`);
-      const score = tokens.reduce((sum, token) => sum + (haystack.includes(token) ? 1 : 0), 0);
+      const haystack = normalizeKey(`${product.name} ${product.sku ?? ""} ${product.aliases ?? ""}`);
+      const words = haystack.split(" ").filter(Boolean);
+      let score = 0;
+      for (const token of tokens) {
+        score += scoreTokenAgainstWords(token, haystack, words);
+      }
       return { product, score };
     })
     .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score || a.product.name.localeCompare(b.product.name));
 
   if (!scored.length) return { kind: "options", options: [] };
-  const best = scored.filter((entry) => entry.score === scored[0].score).map((entry) => entry.product);
+  const topScore = scored[0].score;
+  const best = scored.filter((entry) => entry.score >= topScore - 0.1).map((entry) => entry.product);
   if (best.length === 1) return { kind: "product", product: best[0] };
   return { kind: "options", options: best.slice(0, 6) };
 }
