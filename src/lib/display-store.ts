@@ -64,7 +64,11 @@ export function getDisplay() {
 }
 
 export function updateDisplay(patch: Partial<DisplaySettings>) {
-  current = sanitize({ ...current, ...patch });
+  const nextPatch: Partial<DisplaySettings> = { ...patch };
+  if (patch.mode === "simple" && patch.textSize === undefined) {
+    nextPatch.textSize = "large";
+  }
+  current = sanitize({ ...current, ...nextPatch });
   apply(current);
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(current));

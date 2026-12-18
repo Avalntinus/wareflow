@@ -72,8 +72,8 @@ export function DisplaySettingsCard() {
           />
           <p className="mt-1.5 text-[10px] leading-4 text-[#8b959d]">
             {simple
-              ? "Menu lanjutan (Impor, Hitung Stok, Nota) disembunyikan; latar otomatis polos."
-              : "Semua menu tampil, termasuk Impor, Hitung Stok, dan Nota."}
+              ? "Tampilan ringkas langsung ke poin: aksi cepat, stok menipis, lokasi barang, tanpa grafik & menu lanjutan."
+              : "Semua menu dan grafik tampil, termasuk Impor, Hitung Stok, Scan Nota, dan Laporan."}
           </p>
         </div>
 
@@ -89,6 +89,11 @@ export function DisplaySettingsCard() {
             ]}
             onChange={(textSize) => updateDisplay({ textSize })}
           />
+          {simple && (
+            <p className="mt-1.5 text-[10px] leading-4 text-[#8b959d]">
+              Otomatis beralih ke Besar saat masuk Mode Sederhana (tetap bisa diubah manual).
+            </p>
+          )}
         </div>
 
         <div>

@@ -39,7 +39,7 @@ import {
 } from "@/lib/ui";
 import { Toast } from "@/components/ui";
 import { InstallAppMenuItem } from "@/components/install-app";
-import { getDisplay, getDisplaySnapshot, subscribeDisplay } from "@/lib/display-store";
+import { getDisplay, getDisplaySnapshot, subscribeDisplay, updateDisplay } from "@/lib/display-store";
 import { ScanBarcodeModal } from "@/components/scan-barcode-modal";
 import { ActivityView } from "@/components/activity-view";
 import { ReportsView } from "@/components/reports-view";
@@ -170,8 +170,8 @@ export default function Home() {
     [hiddenPages],
   );
   const visibleOtherNav = useMemo(
-    () => otherNav.filter((item) => !hiddenPages.has(item.key)),
-    [hiddenPages],
+    () => otherNav.filter((item) => !hiddenPages.has(item.key) && (!simpleMode || item.key !== "bantuan")),
+    [hiddenPages, simpleMode],
   );
   const [todayLabel, setTodayLabel] = useState("");
   const [todayShort, setTodayShort] = useState("");
@@ -378,6 +378,7 @@ export default function Home() {
           products={products}
           onAdd={() => setShowAdd(true)}
           onAi={() => setShowAi(true)}
+          onScan={() => setShowScanner(true)}
           onNavigate={navigate}
           onManage={setManagingProduct}
           simpleMode={simpleMode}
@@ -406,6 +407,7 @@ export default function Home() {
             setShowLabels(true);
           }}
           canManage={canManage}
+          simpleMode={simpleMode}
         />
       );
     }
@@ -657,6 +659,16 @@ export default function Home() {
                       <p className="mt-0.5 truncate text-[10px] text-[#8b959d]">{account?.email}</p>
                     </div>
                     <div className="my-1 h-px bg-[#eef0f2]" />
+                    <button
+                      type="button"
+                      className="wd-menu-item"
+                      onClick={() => {
+                        updateDisplay({ mode: simpleMode ? "full" : "simple" });
+                        setUserOpen(false);
+                      }}
+                    >
+                      <LayoutDashboard /> {simpleMode ? "Ganti ke Mode Lengkap" : "Ganti ke Mode Sederhana"}
+                    </button>
                     <button type="button" className="wd-menu-item" onClick={() => navigate("pengaturan")}>
                       <Settings /> Pengaturan akun
                     </button>
@@ -704,13 +716,15 @@ export default function Home() {
 
         <footer className="wd-footer">
           <span>{todayShort || "Wareflow"} · {titles[active]}</span>
-          <a
-            href="https://commons.wikimedia.org/wiki/File:Warehouse_interior_showcasing_organized_shelving_and_packages.jpg"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Foto: Shixart1985 / Wikimedia · CC BY 2.0
-          </a>
+          {!simpleMode && (
+            <a
+              href="https://commons.wikimedia.org/wiki/File:Warehouse_interior_showcasing_organized_shelving_and_packages.jpg"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Foto: Shixart1985 / Wikimedia · CC BY 2.0
+            </a>
+          )}
         </footer>
       </div>
 

@@ -10,6 +10,8 @@ import {
   MapPin,
   PackagePlus,
   Plus,
+  ScanLine,
+  Settings2,
   Sparkles,
   X,
 } from "lucide-react";
@@ -22,6 +24,7 @@ export function DashboardView({
   products,
   onAdd,
   onAi,
+  onScan,
   onNavigate,
   onManage,
   simpleMode = false,
@@ -33,15 +36,164 @@ export function DashboardView({
   canViewCost?: boolean;
   onAdd: () => void;
   onAi: () => void;
+  onScan?: () => void;
   onNavigate: (page: "barang" | "pembelian" | "stock-count") => void;
   onManage: (product: Product) => void;
 }) {
   const firstName = summary.user.name.split(/\s+/)[0] || "Pengguna";
-  const attention = products.filter((product) => product.status !== "Aman").slice(0, 4);
+  const attention = products.filter((product) => product.status !== "Aman").slice(0, simpleMode ? 5 : 4);
   const categories = summary.categories.slice(0, 6);
   const maxUnits = Math.max(1, ...categories.map((category) => category.units));
   const safeCount = products.filter((product) => product.status === "Aman").length;
   const barTones = ["var(--wd-teal)", "var(--wd-coral)", "var(--wd-ochre)", "var(--wd-ink)", "var(--wd-teal)", "var(--wd-coral)"];
+
+  if (simpleMode) {
+    return (
+      <>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-[22px] font-extrabold tracking-[-0.04em]">Stok hari ini</h1>
+            <p className="mt-0.5 text-xs text-[#8b959d]">
+              {summary.productCount} barang · {formatNumber(summary.totalUnits)} unit di {summary.locationCount} lokasi
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {canViewCost && (
+              <button type="button" className="wd-primary" onClick={onAdd}>
+                <Plus size={15} /> Tambah barang
+              </button>
+            )}
+            {canViewCost && (
+              <button type="button" className="wd-secondary" onClick={() => onNavigate("pembelian")}>
+                <PackagePlus size={15} /> Catat beli
+              </button>
+            )}
+            {onScan && (
+              <button type="button" className="wd-secondary" onClick={onScan}>
+                <ScanLine size={15} /> Scan
+              </button>
+            )}
+            <button type="button" className="wd-secondary" onClick={onAi}>
+              <Sparkles size={15} /> Asisten
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <button
+            type="button"
+            onClick={() => onNavigate("barang")}
+            className="wd-panel text-left transition hover:border-[#b7dcd5]"
+          >
+            <span className="text-[11px] font-semibold text-[#8b959d]">Total barang</span>
+            <strong className="mt-1.5 block text-2xl font-extrabold tracking-[-0.04em] tabular-nums">
+              {summary.productCount}
+            </strong>
+            <span className="mt-1 block text-[11px] text-[#69757e]">{formatNumber(summary.totalUnits)} unit tersimpan</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate("barang")}
+            className="wd-panel text-left transition"
+            style={
+              summary.lowStock > 0
+                ? {
+                    background: "color-mix(in srgb, var(--wd-coral) 10%, var(--wd-card))",
+                    borderColor: "color-mix(in srgb, var(--wd-coral) 36%, transparent)",
+                  }
+                : {
+                    background: "color-mix(in srgb, var(--wd-teal) 10%, var(--wd-card))",
+                    borderColor: "color-mix(in srgb, var(--wd-teal) 32%, transparent)",
+                  }
+            }
+          >
+            <span className="text-[11px] font-semibold text-[#8b959d]">Perlu perhatian</span>
+            <strong
+              className="mt-1.5 block text-2xl font-extrabold tracking-[-0.04em] tabular-nums"
+              style={{ color: summary.lowStock > 0 ? "var(--wd-coral)" : "var(--wd-teal)" }}
+            >
+              {summary.lowStock > 0 ? `${summary.lowStock} barang` : "Semua aman"}
+            </strong>
+            <span className="mt-1 block text-[11px] text-[#69757e]">
+              {summary.lowStock > 0 ? "Stok menipis atau habis" : "Tidak ada stok menipis"}
+            </span>
+          </button>
+
+          <div className="wd-panel">
+            <span className="text-[11px] font-semibold text-[#8b959d]">
+              {canViewCost ? "Nilai persediaan" : "Lokasi aktif"}
+            </span>
+            <strong className="mt-1.5 block truncate text-2xl font-extrabold tracking-[-0.04em] tabular-nums">
+              {canViewCost ? formatRupiah(summary.inventoryValue) : `${summary.locationCount} lokasi`}
+            </strong>
+            <span className="mt-1 block text-[11px] text-[#69757e]">
+              {canViewCost ? "Estimasi modal stok aktif" : "Rak dan gudang terisi"}
+            </span>
+          </div>
+        </div>
+
+        {attention.length > 0 && (
+          <section className="wd-panel mt-3 border-[#f2d6d0]">
+            <div className="wd-panel-head">
+              <div>
+                <h2>Segera cek ({summary.lowStock})</h2>
+                <p>Barang menipis atau habis</p>
+              </div>
+              <button type="button" onClick={() => onNavigate("barang")} className="text-[11px] font-bold text-[#20897b]">
+                Semua <ChevronRight className="inline" size={13} />
+              </button>
+            </div>
+            <div className="space-y-2">
+              {attention.map((product) => (
+                <div
+                  key={product.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[#eef0f2] bg-[#f8fafb] px-3 py-2.5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold">{product.name}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-[#69757e]">
+                      <b className={product.status === "Habis" ? "text-[#d96f61]" : "text-[#c48624]"}>
+                        {product.stock} {product.unit}
+                      </b>
+                      {" · "}
+                      {product.locations.filter((l) => l.quantity > 0).map((l) => l.name).join(", ") || "Belum ditempatkan"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onManage(product)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#dce4e7] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#27333c] hover:bg-[#eef7f5]"
+                  >
+                    <Settings2 size={13} /> Kelola
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="wd-panel mt-3">
+          <div className="wd-panel-head">
+            <div>
+              <h2>Daftar stok</h2>
+              <p>Ketuk Kelola untuk ubah stok, pindah rak, atau edit barang</p>
+            </div>
+            <button type="button" onClick={() => onNavigate("barang")} className="text-[11px] font-bold text-[#20897b]">
+              Lihat semua <ChevronRight className="inline" size={13} />
+            </button>
+          </div>
+          {products.length === 0 ? (
+            <p className="rounded-xl bg-[#f8fafb] px-4 py-8 text-center text-xs text-[#8b959d]">
+              Belum ada barang. Klik <b>Tambah barang</b> di atas untuk mulai.
+            </p>
+          ) : (
+            <ProductTable products={products.slice(0, 8)} onManage={onManage} canViewCost={canViewCost} simpleMode />
+          )}
+        </section>
+      </>
+    );
+  }
 
   return (
     <>

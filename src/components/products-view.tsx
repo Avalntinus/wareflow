@@ -16,6 +16,7 @@ export function ProductsView({
   onScan,
   onPrintLabels,
   canManage = true,
+  simpleMode = false,
 }: {
   products: Product[];
   query: string;
@@ -24,6 +25,7 @@ export function ProductsView({
   onScan: () => void;
   onPrintLabels: () => void;
   canManage?: boolean;
+  simpleMode?: boolean;
 }) {
   const [filter, setFilter] = useState<Filter>("semua");
   const counts = {
@@ -39,17 +41,19 @@ export function ProductsView({
   return (
     <>
       <PageHeading
-        eyebrow="Kelola semua inventaris toko"
-        title="Daftar barang"
+        eyebrow={simpleMode ? "Cari barang dan atur stok" : "Kelola semua inventaris toko"}
+        title={simpleMode ? "Barang" : "Daftar barang"}
         action={
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={onScan} aria-label="Scan barcode" className="wd-secondary">
               <ScanLine size={15} /> Scan
             </button>
-            <button type="button" onClick={onPrintLabels} className="wd-secondary">
-              <Printer size={15} /> Cetak label
-            </button>
-            {canManage && (
+            {!simpleMode && (
+              <button type="button" onClick={onPrintLabels} className="wd-secondary">
+                <Printer size={15} /> Cetak label
+              </button>
+            )}
+            {!simpleMode && canManage && (
               <a href="/api/export/products" className="wd-secondary">
                 <Download size={15} /> Ekspor CSV
               </a>
@@ -122,7 +126,7 @@ export function ProductsView({
             />
           )
         ) : (
-          <ProductTable products={visibleProducts} onManage={onManage} canViewCost={canManage} />
+          <ProductTable products={visibleProducts} onManage={onManage} canViewCost={canManage} simpleMode={simpleMode} />
         )}
       </section>
     </>
