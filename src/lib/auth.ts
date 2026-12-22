@@ -222,6 +222,8 @@ export async function ensureWorkspaceForUser(user: { id: string; name: string; e
 export async function getCurrentWorkspace() {
   const user = await getCurrentUser();
   if (!user) return null;
+  // Hindari query tulis berulang (createMany/updateMany) pada setiap request API.
+  if (user.workspaceId) return { user, workspaceId: user.workspaceId };
   const workspace = await ensureWorkspaceForUser(user);
   return { user, workspaceId: workspace.id };
 }

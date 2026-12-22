@@ -163,7 +163,7 @@ ${JSON.stringify(message)}`;
 
   const result = await generateText(prompt, credentials, {
     fallbackModel: DEFAULT_AI_MODEL,
-    timeoutMs: 18000,
+    timeoutMs: 8000,
     generationConfig: { temperature: 0.1, responseMimeType: "application/json" },
   });
 

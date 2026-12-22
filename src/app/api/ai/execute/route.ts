@@ -63,6 +63,7 @@ export async function POST(request: Request) {
 
   const results: { intent: AssistantIntent; ok: boolean; message: string; productId?: string }[] = [];
   const lowStockCheckIds = new Set<string>();
+  const sideEffects: Promise<unknown>[] = [];
 
   for (const item of actions) {
     try {
@@ -78,35 +79,46 @@ export async function POST(request: Request) {
         { canViewCost: isOwner },
       );
       results.push({ intent: item.intent, ok: true, message: result.message, productId: result.productId });
-      await db.aiUsageLog.create({
-        data: { workspaceId: context.workspaceId, feature: "AKSI_AI", status: "BERHASIL" },
-      });
-      await logAudit({
-        workspaceId: context.workspaceId,
-        userId: context.user.id,
-        action: "AI_ACTION",
-        entity: "product",
-        entityId: result.productId,
-        detail: `Asisten: ${result.message}`,
-      });
+      sideEffects.push(
+        Promise.resolve(
+          db.aiUsageLog.create({ data: { workspaceId: context.workspaceId, feature: "AKSI_AI", status: "BERHASIL" } }),
+        ).catch(() => undefined),
+        Promise.resolve(
+          logAudit({
+            workspaceId: context.workspaceId,
+            userId: context.user.id,
+            action: "AI_ACTION",
+            entity: "product",
+            entityId: result.productId,
+            detail: `Asisten: ${result.message}`,
+          }),
+        ).catch(() => undefined),
+      );
       if (result.productId && STOCK_AFFECTING_INTENTS.has(item.intent)) {
         lowStockCheckIds.add(result.productId);
       }
     } catch (error) {
       const message = error instanceof AssistantActionError ? error.message : "Aksi gagal dijalankan.";
       results.push({ intent: item.intent, ok: false, message });
-      await db.aiUsageLog.create({
-        data: {
-          workspaceId: context.workspaceId,
-          feature: "AKSI_AI",
-          status: "GAGAL",
-          errorCode: message.slice(0, 120),
-        },
-      });
+      sideEffects.push(
+        Promise.resolve(
+          db.aiUsageLog.create({
+            data: {
+              workspaceId: context.workspaceId,
+              feature: "AKSI_AI",
+              status: "GAGAL",
+              errorCode: message.slice(0, 120),
+            },
+          }),
+        ).catch(() => undefined),
+      );
     }
   }
 
-  await Promise.all(Array.from(lowStockCheckIds).map((productId) => checkLowStockPush(productId).catch(() => undefined)));
+  for (const productId of lowStockCheckIds) {
+    sideEffects.push(checkLowStockPush(productId).catch(() => undefined));
+  }
+  await Promise.all(sideEffects);
 
   const succeeded = results.filter((r) => r.ok);
   const failed = results.filter((r) => !r.ok);

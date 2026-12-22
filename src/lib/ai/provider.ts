@@ -78,7 +78,8 @@ export async function generateParts(
       credentials.model !== fallbackModel;
     if (!canRetry) throw error;
 
-    const result = await request(parts, { ...credentials, model: fallbackModel }, timeoutMs, options.generationConfig);
+    const retryTimeout = Math.min(timeoutMs, 6000);
+    const result = await request(parts, { ...credentials, model: fallbackModel }, retryTimeout, options.generationConfig);
     return { ...result, model: fallbackModel, usedFallbackModel: true };
   }
 }

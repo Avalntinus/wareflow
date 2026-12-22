@@ -20,7 +20,7 @@ export type ResolvedAssistantBatch =
   | { kind: "actions"; reply: string; actions: AssistantAction[]; warnings?: string[]; source: "local" | "ai" }
   | { kind: "clarify"; reply: string; quickReplies?: string[]; source: "local" | "ai" };
 
-type ProductRow = {
+export type AssistantProductRow = {
   id: string;
   name: string;
   sku: string | null;
@@ -34,7 +34,16 @@ type ProductRow = {
   stockLevels: { quantity: number; location: { code: string; name: string } }[];
 };
 
-type LocationRow = { code: string; name: string; type: string };
+type ProductRow = AssistantProductRow;
+
+export type AssistantLocationRow = { code: string; name: string; type: string };
+type LocationRow = AssistantLocationRow;
+
+export type LoadedAssistantContext = {
+  products: AssistantProductRow[];
+  locations: AssistantLocationRow[];
+  categoryNames: string[];
+};
 
 const rupiah = (value: number) =>
   new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
@@ -628,18 +637,25 @@ export async function resolveAssistantPlan(
   parsed: ParsedCommand,
   source: "local" | "ai",
   credentials: AiCredentials | null = null,
-  options: { canViewCost?: boolean } = {},
+  options: { canViewCost?: boolean; preloaded?: LoadedAssistantContext } = {},
 ): Promise<ResolvedAssistant> {
   if (parsed.kind === "clarify") return clarify(parsed.reply, source, parsed.quickReplies);
-  const [products, locations, categoryRows] = await Promise.all([
-    loadProducts(workspaceId),
-    loadLocations(workspaceId),
-    db.category.findMany({ where: { workspaceId }, select: { name: true } }),
-  ]);
+  const loaded = options.preloaded
+    ? options.preloaded
+    : await Promise.all([
+        loadProducts(workspaceId),
+        loadLocations(workspaceId),
+        db.category.findMany({ where: { workspaceId }, select: { name: true } }),
+      ]).then(([products, locations, categoryRows]) => ({
+        products,
+        locations,
+        categoryNames: categoryRows.map((c) => c.name),
+      }));
+
   return resolveWithLoadedContext(
-    products,
-    locations,
-    categoryRows.map((c) => c.name),
+    loaded.products,
+    loaded.locations,
+    loaded.categoryNames,
     parsed,
     source,
     credentials,
@@ -652,14 +668,20 @@ export async function resolveAssistantBatch(
   plans: AiPlan[],
   source: "local" | "ai",
   credentials: AiCredentials | null = null,
-  options: { canViewCost?: boolean; replyHint?: string } = {},
+  options: { canViewCost?: boolean; replyHint?: string; preloaded?: LoadedAssistantContext } = {},
 ): Promise<ResolvedAssistantBatch> {
-  const [products, locations, categoryRows] = await Promise.all([
-    loadProducts(workspaceId),
-    loadLocations(workspaceId),
-    db.category.findMany({ where: { workspaceId }, select: { name: true } }),
-  ]);
-  const categoryNames = categoryRows.map((c) => c.name);
+  const loaded = options.preloaded
+    ? options.preloaded
+    : await Promise.all([
+        loadProducts(workspaceId),
+        loadLocations(workspaceId),
+        db.category.findMany({ where: { workspaceId }, select: { name: true } }),
+      ]).then(([products, locations, categoryRows]) => ({
+        products,
+        locations,
+        categoryNames: categoryRows.map((c) => c.name),
+      }));
+  const { products, locations, categoryNames } = loaded;
 
   const resolvedActions: AssistantAction[] = [];
   const warnings: string[] = [];

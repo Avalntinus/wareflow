@@ -24,7 +24,25 @@ export async function GET() {
   if (!context) return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
   // Staf tidak perlu riwayat pembelian (berisi harga modal).
   if (!canManage(context.user.role)) return NextResponse.json([]);
-  return NextResponse.json(await db.purchase.findMany({ where: { workspaceId: context.workspaceId }, include: { supplier: true, items: { include: { product: true, location: true } } }, orderBy: { purchaseDate: "desc" } }));
+  return NextResponse.json(
+    await db.purchase.findMany({
+      where: { workspaceId: context.workspaceId },
+      include: {
+        supplier: { select: { id: true, name: true } },
+        items: {
+          select: {
+            id: true,
+            quantity: true,
+            unitCost: true,
+            product: { select: { id: true, name: true, unit: true } },
+            location: { select: { id: true, code: true, name: true } },
+          },
+        },
+      },
+      orderBy: { purchaseDate: "desc" },
+      take: 100,
+    }),
+  );
 }
 
 export async function POST(request: Request) {

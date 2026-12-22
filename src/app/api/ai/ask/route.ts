@@ -5,7 +5,13 @@ import { AiProviderError } from "@/lib/ai/provider";
 import { getAiCredentials } from "@/lib/ai/credentials";
 import { assertAiQuota } from "@/lib/ai/quota";
 import { OWNER_ONLY_INTENTS, parseLocalCommand } from "@/lib/ai/assistant";
-import { matchLocation, resolveAssistantBatch, resolveAssistantPlan } from "@/lib/ai/assistant-service";
+import {
+  type AssistantProductRow,
+  type LoadedAssistantContext,
+  matchLocation,
+  resolveAssistantBatch,
+  resolveAssistantPlan,
+} from "@/lib/ai/assistant-service";
 import { type ChatHistoryItem, planOrAnswerWithAi } from "@/lib/ai/assistant-ai";
 import { scoreTokenAgainstWords } from "@/lib/ai/vocabulary";
 import { canManage } from "@/lib/audit";
@@ -19,18 +25,11 @@ const STOP_WORDS = new Set([
   "berapaan", "harganya", "harga", "posisi", "tempat", "taruh", "simpan", "disimpan", "ditaruh",
 ]);
 
-type ProductRow = {
-  id: string;
-  name: string;
-  sku: string | null;
-  unit: string;
-  minStock: number;
-  cost: number;
-  aliases: string;
-  category: { name: string } | null;
-  purchaseItems: { quantity: number; unitCost: number }[];
-  stockLevels: { quantity: number; location: { name: string; code: string } }[];
-};
+type ProductRow = AssistantProductRow & { aliases: string };
+
+function looksCompoundRequest(question: string) {
+  return /\b(?:dan|lalu|kemudian|terus|serta|sama)\b|[;\n,]/.test(question);
+}
 
 const rupiah = (value: number) =>
   new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
@@ -260,9 +259,10 @@ export async function POST(request: Request) {
 
   const isOwner = canManage(context.user.role);
   const history = sanitizeHistory(body?.history);
-  const credentials = await getAiCredentials(context.workspaceId);
 
-  const [products, locations] = await Promise.all([
+  // Muat seluruh konteks dalam 1 putaran paralel agar hemat latensi DB jarak jauh.
+  const [credentials, products, locations, categoryRows] = await Promise.all([
+    getAiCredentials(context.workspaceId),
     db.product.findMany({
       where: { workspaceId: context.workspaceId, archivedAt: null },
       include: {
@@ -278,12 +278,91 @@ export async function POST(request: Request) {
       select: { code: true, name: true, type: true },
       orderBy: { name: "asc" },
     }),
+    db.category.findMany({
+      where: { workspaceId: context.workspaceId },
+      select: { name: true },
+    }),
   ]);
+
+  const preloaded: LoadedAssistantContext = {
+    products,
+    locations,
+    categoryNames: categoryRows.map((c) => c.name),
+  };
+
+  // Fast-path lokal instan (<200 ms) untuk perintah tunggal yang sudah jelas atau pertanyaan analitis,
+  // sehingga tidak perlu menunggu jaringan Gemini 5-8 detik dan tidak menghabiskan kuota gratis.
+  const localFast = !looksCompoundRequest(question) ? parseLocalCommand(question) : null;
+  if (localFast && localFast.kind === "action") {
+    if (!isOwner && OWNER_ONLY_INTENTS.has(localFast.intent)) {
+      return NextResponse.json({
+        reply: "Hanya pemilik yang bisa menambah, mengubah, mengarsipkan, atau mengelompokkan barang.",
+        action: null,
+        actions: [],
+        source: "local",
+        cards: [],
+        fallback: false,
+        aiConfigured: Boolean(credentials),
+        aiSource: credentials?.source ?? "none",
+      });
+    }
+    if (!isOwner && localFast.intent === "stock_in") {
+      delete localFast.args.unitCost;
+    }
+    const resolved = await resolveAssistantPlan(context.workspaceId, localFast, "local", null, {
+      canViewCost: isOwner,
+      preloaded,
+    });
+    if (resolved.kind === "action") {
+      return NextResponse.json({
+        reply: resolved.reply,
+        action: resolved.action,
+        actions: [resolved.action],
+        quickReplies: [],
+        source: "local",
+        cards: [],
+        fallback: false,
+        aiConfigured: Boolean(credentials),
+        aiSource: credentials?.source ?? "none",
+      });
+    }
+    // Jika ambigu di mode lokal dan Gemini tidak aktif, kembalikan klarifikasi/quickReplies langsung.
+    if (!credentials) {
+      return NextResponse.json({
+        reply: resolved.reply,
+        action: null,
+        actions: [],
+        quickReplies: resolved.quickReplies ?? [],
+        source: "local",
+        cards: [],
+        fallback: false,
+        aiConfigured: false,
+        aiSource: "none",
+      });
+    }
+  }
+
+  if (history.length === 0) {
+    const fastAnalytical = tryLocalAnalyticalQuery(question, products, locations, isOwner);
+    if (fastAnalytical) {
+      return NextResponse.json({
+        answer: fastAnalytical.answer,
+        reply: fastAnalytical.answer,
+        cards: fastAnalytical.cards,
+        action: null,
+        actions: [],
+        quickReplies: [],
+        source: "local",
+        fallback: false,
+        aiConfigured: Boolean(credentials),
+        aiSource: credentials?.source ?? "none",
+      });
+    }
+  }
 
   let aiError: string | null = null;
 
-  // Jalur utama: jika Gemini terkonfigurasi, gunakan AI terlebih dahulu agar perintah alami,
-  // multi-aksi, ubah stok/harga, dan konteks percakapan berjalan mulus.
+  // Jalur Gemini: untuk bahasa bebas, multi-aksi, dan percakapan lanjutan.
   if (credentials) {
     let quotaAllowed = true;
     try {
@@ -312,21 +391,24 @@ export async function POST(request: Request) {
           canManage: isOwner,
         });
 
-        await db.aiUsageLog.create({
-          data: {
-            workspaceId: context.workspaceId,
-            feature: "TANYA_STOK",
-            status: "BERHASIL",
-            inputTokens: aiResult.inputTokens,
-            outputTokens: aiResult.outputTokens,
-          },
-        });
+        const logPromise = db.aiUsageLog
+          .create({
+            data: {
+              workspaceId: context.workspaceId,
+              feature: "TANYA_STOK",
+              status: "BERHASIL",
+              inputTokens: aiResult.inputTokens,
+              outputTokens: aiResult.outputTokens,
+            },
+          })
+          .catch(() => undefined);
 
         const { turn } = aiResult;
 
         if (turn.mode === "actions") {
           const forbidden = !isOwner && turn.actions.some((plan) => OWNER_ONLY_INTENTS.has(plan.intent));
           if (forbidden) {
+            await logPromise;
             return NextResponse.json({
               reply: "Hanya pemilik yang bisa menambah, mengubah, mengarsipkan, atau mengelompokkan barang.",
               action: null,
@@ -348,10 +430,14 @@ export async function POST(request: Request) {
             return plan;
           });
 
-          const resolved = await resolveAssistantBatch(context.workspaceId, sanitizedPlans, "ai", credentials, {
-            canViewCost: isOwner,
-            replyHint: turn.reply,
-          });
+          const [resolved] = await Promise.all([
+            resolveAssistantBatch(context.workspaceId, sanitizedPlans, "ai", credentials, {
+              canViewCost: isOwner,
+              replyHint: turn.reply,
+              preloaded,
+            }),
+            logPromise,
+          ]);
 
           return NextResponse.json({
             reply: resolved.reply,
@@ -367,6 +453,8 @@ export async function POST(request: Request) {
             modelFallback: aiResult.usedFallbackModel,
           });
         }
+
+        await logPromise;
 
         if (turn.mode === "clarify") {
           return NextResponse.json({
@@ -406,14 +494,16 @@ export async function POST(request: Request) {
         });
       } catch (error) {
         aiError = error instanceof AiProviderError ? error.code : "provider";
-        await db.aiUsageLog.create({
-          data: {
-            workspaceId: context.workspaceId,
-            feature: "TANYA_STOK",
-            status: "FALLBACK",
-            errorCode: `AI_${aiError.toUpperCase()}`,
-          },
-        });
+        await db.aiUsageLog
+          .create({
+            data: {
+              workspaceId: context.workspaceId,
+              feature: "TANYA_STOK",
+              status: "FALLBACK",
+              errorCode: `AI_${aiError.toUpperCase()}`,
+            },
+          })
+          .catch(() => undefined);
       }
     }
   }
@@ -439,6 +529,7 @@ export async function POST(request: Request) {
     }
     const resolved = await resolveAssistantPlan(context.workspaceId, local, "local", null, {
       canViewCost: isOwner,
+      preloaded,
     });
     return NextResponse.json({
       reply: resolved.reply,
