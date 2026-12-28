@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
 import "./globals.css";
 import { PwaRegister } from "@/components/pwa-register";
+import { BackdropImage } from "@/components/backdrop-image";
 
 const manrope = Manrope({
   variable: "--font-manrope",
@@ -39,10 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full">
-        <div className="wd-backdrop" aria-hidden="true">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/wd-backdrop.jpg" alt="" fetchPriority="high" />
-        </div>
+        <BackdropImage />
         {children}
         <PwaRegister />
       </body>

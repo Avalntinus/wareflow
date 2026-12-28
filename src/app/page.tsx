@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   AccountInfo,
@@ -40,23 +41,37 @@ import {
 import { Toast } from "@/components/ui";
 import { InstallAppMenuItem } from "@/components/install-app";
 import { getDisplay, getDisplaySnapshot, subscribeDisplay, updateDisplay } from "@/lib/display-store";
-import { ScanBarcodeModal } from "@/components/scan-barcode-modal";
-import { ActivityView } from "@/components/activity-view";
-import { ReportsView } from "@/components/reports-view";
-import { PrintLabelsModal } from "@/components/print-labels-modal";
-import { ShoppingListView } from "@/components/shopping-list-view";
-import { SuppliersView } from "@/components/suppliers-view";
 import { DashboardView } from "@/components/dashboard-view";
 import { ProductsView } from "@/components/products-view";
-import { PurchasesView } from "@/components/purchases-view";
-import { LocationsView } from "@/components/locations-view";
-import { ImportView } from "@/components/import-view";
-import { StockCountView } from "@/components/stock-count-view";
-import { ScanReceiptView } from "@/components/scan-receipt-view";
-import { SettingsView } from "@/components/settings-view";
-import { HelpView } from "@/components/help-view";
-import { AiPanel } from "@/components/ai-panel";
-import { AddProductModal, AdjustStockModal, ManageProductModal, ProductFormValues, StockActionModal } from "@/components/inventory-modals";
+import type { ProductFormValues } from "@/components/inventory-modals";
+
+const ViewLoader = () => (
+  <div className="space-y-3" aria-busy="true">
+    <div className="h-8 w-44 animate-pulse rounded-xl bg-[#e9eff0]" />
+    <div className="h-44 animate-pulse rounded-2xl bg-[#e9eff0]" />
+  </div>
+);
+
+// Muat modul sekunder & pustaka berat (kamera barcode @zxing, jsbarcode, panel AI, laporan)
+// hanya saat tab/modal dibuka agar beban JS awal jauh lebih ringan.
+const ScanBarcodeModal = dynamic(() => import("@/components/scan-barcode-modal").then((m) => m.ScanBarcodeModal), { ssr: false });
+const PrintLabelsModal = dynamic(() => import("@/components/print-labels-modal").then((m) => m.PrintLabelsModal), { ssr: false });
+const AiPanel = dynamic(() => import("@/components/ai-panel").then((m) => m.AiPanel), { ssr: false });
+const AddProductModal = dynamic(() => import("@/components/inventory-modals").then((m) => m.AddProductModal), { ssr: false });
+const AdjustStockModal = dynamic(() => import("@/components/inventory-modals").then((m) => m.AdjustStockModal), { ssr: false });
+const ManageProductModal = dynamic(() => import("@/components/inventory-modals").then((m) => m.ManageProductModal), { ssr: false });
+const StockActionModal = dynamic(() => import("@/components/inventory-modals").then((m) => m.StockActionModal), { ssr: false });
+const PurchasesView = dynamic(() => import("@/components/purchases-view").then((m) => m.PurchasesView), { ssr: false, loading: ViewLoader });
+const LocationsView = dynamic(() => import("@/components/locations-view").then((m) => m.LocationsView), { ssr: false, loading: ViewLoader });
+const ImportView = dynamic(() => import("@/components/import-view").then((m) => m.ImportView), { ssr: false, loading: ViewLoader });
+const StockCountView = dynamic(() => import("@/components/stock-count-view").then((m) => m.StockCountView), { ssr: false, loading: ViewLoader });
+const ScanReceiptView = dynamic(() => import("@/components/scan-receipt-view").then((m) => m.ScanReceiptView), { ssr: false, loading: ViewLoader });
+const ActivityView = dynamic(() => import("@/components/activity-view").then((m) => m.ActivityView), { ssr: false, loading: ViewLoader });
+const ReportsView = dynamic(() => import("@/components/reports-view").then((m) => m.ReportsView), { ssr: false, loading: ViewLoader });
+const ShoppingListView = dynamic(() => import("@/components/shopping-list-view").then((m) => m.ShoppingListView), { ssr: false, loading: ViewLoader });
+const SuppliersView = dynamic(() => import("@/components/suppliers-view").then((m) => m.SuppliersView), { ssr: false, loading: ViewLoader });
+const SettingsView = dynamic(() => import("@/components/settings-view").then((m) => m.SettingsView), { ssr: false, loading: ViewLoader });
+const HelpView = dynamic(() => import("@/components/help-view").then((m) => m.HelpView), { ssr: false, loading: ViewLoader });
 
 type PageKey =
   | "ringkasan"
@@ -181,42 +196,21 @@ export default function Home() {
     setNotice({ kind, message });
   }, []);
 
-  const loadData = useCallback(async () => {
+  const loadPurchases = useCallback(async () => {
     try {
-      const responses = await Promise.all([
-        fetch("/api/products"),
-        fetch("/api/locations"),
-        fetch("/api/purchases"),
-        fetch("/api/dashboard"),
-        fetch("/api/account"),
-      ]);
-      if (responses.some((response) => response.status === 401)) {
-        // Cookie bisa kedaluwarsa/dicabut: bersihkan dulu agar proxy tidak
-        // memantulkan /login kembali ke / tanpa akhir.
-        await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
-        router.replace("/login");
-        return;
-      }
-      if (!responses.every((response) => response.ok)) {
-        setLoadError("Sebagian data gagal dimuat. Coba muat ulang.");
-        return;
-      }
-      const [productData, locationData, purchaseData, dashboardData, accountData] = await Promise.all(
-        responses.map((response) => response.json()),
-      );
-
-      setProducts((productData as Parameters<typeof mapProduct>[0][]).map(mapProduct));
-      setLocations(locationData as Location[]);
+      const response = await fetch("/api/purchases");
+      if (!response.ok) return;
+      const purchaseData = (await response.json()) as {
+        id: string;
+        purchaseDate: string;
+        supplier?: { name: string } | null;
+        invoiceNo?: string | null;
+        items: { product?: { name: string } | null }[];
+        totalCost: number;
+        cancelledAt?: string | null;
+      }[];
       setPurchases(
-        (purchaseData as {
-          id: string;
-          purchaseDate: string;
-          supplier?: { name: string } | null;
-          invoiceNo?: string | null;
-          items: { product?: { name: string } | null }[];
-          totalCost: number;
-          cancelledAt?: string | null;
-        }[]).map((item) => {
+        purchaseData.map((item) => {
           const names = item.items.map((entry) => entry.product?.name).filter(Boolean) as string[];
           const label = names.slice(0, 2).join(", ") + (names.length > 2 ? ` +${names.length - 2}` : "");
           return {
@@ -233,8 +227,36 @@ export default function Home() {
           };
         }),
       );
-      setSummary(dashboardData as DashboardSummary);
-      setAccount(accountData as AccountInfo);
+    } catch {
+      /* biarkan state pembelian terakhir tetap tampil */
+    }
+  }, []);
+
+  const loadData = useCallback(async () => {
+    try {
+      const response = await fetch("/api/bootstrap");
+      if (response.status === 401) {
+        // Cookie bisa kedaluwarsa/dicabut: bersihkan dulu agar proxy tidak
+        // memantulkan /login kembali ke / tanpa akhir.
+        await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+        router.replace("/login");
+        return;
+      }
+      if (!response.ok) {
+        setLoadError("Sebagian data gagal dimuat. Coba muat ulang.");
+        return;
+      }
+      const data = (await response.json()) as {
+        products: Parameters<typeof mapProduct>[0][];
+        locations: Location[];
+        summary: DashboardSummary;
+        account: AccountInfo;
+      };
+
+      setProducts(data.products.map(mapProduct));
+      setLocations(data.locations);
+      setSummary(data.summary);
+      setAccount(data.account);
       setLoadError("");
     } catch {
       setLoadError("Koneksi bermasalah saat memuat data.");
@@ -243,11 +265,23 @@ export default function Home() {
     }
   }, [router]);
 
+  const reloadWithPurchases = useCallback(async () => {
+    await Promise.all([loadData(), loadPurchases()]);
+  }, [loadData, loadPurchases]);
+
   useEffect(() => {
     // Initial data fetch: state is filled once from the API.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    // Riwayat pembelian hanya dimuat saat tab Pembelian dibuka agar muat awal lebih ringan.
+    if (active === "pembelian" && canManage) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      void loadPurchases();
+    }
+  }, [active, canManage, loadPurchases]);
 
   useEffect(() => {
     // Client-only clock to avoid evaluating the current time during prerender.
@@ -418,7 +452,7 @@ export default function Home() {
           purchases={purchases}
           products={products}
           locations={locations}
-          onSaved={loadData}
+          onSaved={reloadWithPurchases}
           notify={notify}
           canManage={canManage}
           initialDraft={purchaseDraft ?? undefined}
@@ -462,7 +496,7 @@ export default function Home() {
         <ScanReceiptView
           products={products}
           locations={locations}
-          onSaved={loadData}
+          onSaved={reloadWithPurchases}
           onManual={() => setActive("pembelian")}
           notify={notify}
         />

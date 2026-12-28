@@ -1,4 +1,4 @@
-const CACHE = "wareflow-shell-v2";
+const CACHE = "wareflow-shell-v3";
 const PRECACHE = [
   "/offline.html",
   "/icons/icon-192.png",
@@ -43,6 +43,7 @@ self.addEventListener("fetch", (event) => {
   const cacheable =
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/") ||
+    url.pathname === "/wd-backdrop.webp" ||
     url.pathname === "/manifest.webmanifest" ||
     url.pathname === "/offline.html";
   if (!cacheable) return;
